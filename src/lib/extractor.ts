@@ -7,8 +7,10 @@ import type { ProjectObservation } from './project-observations'
 import { z } from 'zod'
 import { validatePatch } from './extraction-schema'
 import type { ValidationResult, DirectiveStatePatch } from './extraction-schema'
-import { scanExtractionResponse } from './tripwires'
+import { scanExtractionResponse, scanPasteInput, TOBIRA_REGISTRY } from './tripwires'
 import type { ScanResult } from './tripwires'
+import { assessScanResult, gate, MAX_INPUT_CHARS } from './security'
+import type { GateResult } from './security'
 
 const ANTHROPIC_ENDPOINT = 'https://api.anthropic.com/v1/messages'
 const MODEL = 'claude-sonnet-4-20250514'
@@ -31,7 +33,7 @@ export type NarrativeFields = {
   unstatedConstraints:  string
 }
 
-const NarrativeSchema = z.object({
+const NarrativeSchema = z.strictObject({
   identity:             z.string(),
   philosophy:           z.string(),
   buildSequencing:      z.string(),
@@ -87,16 +89,96 @@ export function extractJson(text: string): unknown {
 }
 
 function parseEnvelopeText(raw: string): string {
-  const envelope = JSON.parse(raw) as { content?: Array<{ text?: string }> }
-  const text = envelope.content?.[0]?.text
-  if (!text) throw new Error('Empty response from API')
-  return text
+  try {
+    const envelope: unknown = JSON.parse(raw)
+    const result = z.object({
+      content: z.tuple([z.object({ type: z.literal('text'), text: z.string().min(1) })]),
+    }).safeParse(envelope)
+    if (result.success) return result.data.content[0].text
+  } catch { /* Never surface parser errors containing provider response text. */ }
+  throw new Error('YUGAMI — API envelope is not a single text response.')
+}
+
+export class ModelResponseRejected extends Error {
+  readonly gateResult: GateResult
+
+  constructor(result: GateResult) {
+    super(`${result.recommendedTransition ?? 'WABI'} — model response withheld.`)
+    this.gateResult = result
+  }
+}
+
+// Model output is external content too. Scan before parsing, then inspect the
+// canonical object so tolerated fences cannot hide schema distortion. Publish
+// the decision before throwing: otherwise a parser exception loses the TOBIRA.
+function reviewResponse(
+  raw: string,
+  kind: 'patch' | 'narrative',
+  onGateResult?: (result: GateResult) => void,
+) {
+  let text: string
+  try { text = parseEnvelopeText(raw) }
+  catch {
+    const result = assessScanResult({
+      fired: [TOBIRA_REGISTRY.find(t => t.id === 'TW-012')!],
+      clean: false, secretsDetected: false,
+    }, 0)
+    onGateResult?.(result)
+    throw new ModelResponseRejected(result)
+  }
+
+  const inputGate = gate(text)
+  const fired = new Map(inputGate.scanResult.fired.map(t => [t.id, t]))
+  let secretsDetected = inputGate.scanResult.secretsDetected
+  let parsed: unknown
+  let schemaValid = false
+  // Oversized output is refused without spending more work parsing it.
+  const oversized = text.length > MAX_INPUT_CHARS
+  if (!oversized) {
+    try {
+      parsed = extractJson(text)
+      const canonicalScan = scanPasteInput(JSON.stringify(parsed))
+      for (const t of canonicalScan.fired) fired.set(t.id, t)
+      secretsDetected ||= canonicalScan.secretsDetected
+      // JSON escapes are another representation boundary: scan decoded string
+      // values as well as wire text, without returning or recording those values.
+      const scanValues = (value: unknown): void => {
+        if (typeof value === 'string') {
+          const scan = scanPasteInput(value)
+          for (const t of scan.fired) fired.set(t.id, t)
+          secretsDetected ||= scan.secretsDetected
+        } else if (value !== null && typeof value === 'object') {
+          for (const child of Object.values(value)) scanValues(child)
+        }
+      }
+      scanValues(parsed)
+      if (kind === 'patch') {
+        for (const t of scanExtractionResponse(JSON.stringify(parsed)).fired) fired.set(t.id, t)
+        schemaValid = validatePatch(parsed).valid
+      } else {
+        schemaValid = NarrativeSchema.safeParse(parsed).success
+      }
+    } catch { /* Malformed structure is YUGAMI; never echo the response. */ }
+    if (!schemaValid) {
+      const yugami = TOBIRA_REGISTRY.find(t => t.id === 'TW-012')!
+      fired.set(yugami.id, yugami)
+    }
+  }
+  const scanResult: ScanResult = {
+    fired: [...fired.values()], clean: fired.size === 0,
+    secretsDetected,
+  }
+  const result = oversized ? inputGate : assessScanResult(scanResult, text.length)
+  onGateResult?.(result)
+  if (result.blocked) throw new ModelResponseRejected(result)
+  return { text, parsed, scanResult }
 }
 
 export async function extractDirectivePatch(
   apiKey:  string,
   input:   string,
   signal?: AbortSignal,
+  onGateResult?: (result: GateResult) => void,
 ): Promise<ExtractorResult> {
   const raw         = await post(apiKey, {
     model:      MODEL,
@@ -105,9 +187,7 @@ export async function extractDirectivePatch(
     messages:   [{ role: 'user', content: input }],
   }, signal)
 
-  const rawResponse = parseEnvelopeText(raw)
-  const scanResult  = scanExtractionResponse(rawResponse)
-  const parsed      = extractJson(rawResponse)
+  const { text: rawResponse, parsed, scanResult } = reviewResponse(raw, 'patch', onGateResult)
   const validation  = validatePatch(parsed)
 
   return { patch: validation.patch, validation, rawResponse, scanResult }
@@ -128,6 +208,7 @@ export async function callCollaborator(
   apiKey:   string,
   project:  ProjectContext,
   signal?:  AbortSignal,
+  onGateResult?: (result: GateResult) => void,
 ): Promise<NarrativeFields> {
   const userMessage = JSON.stringify({
     stack:         project.stack,
@@ -146,12 +227,11 @@ export async function callCollaborator(
     messages:   [{ role: 'user', content: userMessage }],
   }, signal)
 
-  const responseText = parseEnvelopeText(raw)
-  const parsed       = extractJson(responseText)
+  const { parsed } = reviewResponse(raw, 'narrative', onGateResult)
   const result       = NarrativeSchema.safeParse(parsed)
 
   if (!result.success) {
-    throw new Error(`Narrative parse failure: ${result.error.issues[0]?.message ?? 'invalid schema'}`)
+    throw new Error('YUGAMI — narrative schema rejected.')
   }
 
   return result.data

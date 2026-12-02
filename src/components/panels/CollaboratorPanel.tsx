@@ -125,7 +125,10 @@ function ModelCollaboratorPanel({
     }
 
     try {
-      const narrative: NarrativeFields = await callCollaborator(key, projectCtx)
+      const narrative: NarrativeFields = await callCollaborator(key, projectCtx, undefined, responseGate => {
+        setGateResult(responseGate)
+        onGateResult(responseGate)
+      })
       setFields({
         identity:            narrative.identity,
         philosophy:          narrative.philosophy,

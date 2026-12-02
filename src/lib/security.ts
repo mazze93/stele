@@ -19,7 +19,7 @@ export type GateResult = {
   charCount: number
 }
 
-const MAX_INPUT_CHARS = 8000
+export const MAX_INPUT_CHARS = 8000
 
 // Module-scope: O(1) severity lookup. Never use indexOf() inside loops.
 const ORDER_INDEX: Record<string, number> = Object.fromEntries(
@@ -29,7 +29,6 @@ const ORDER_INDEX: Record<string, number> = Object.fromEntries(
 // gate() — call this before any external input reaches API or state.
 // Returns a GateResult. Never throws — caller decides what to do with the result.
 export function gate(input: string): GateResult {
-  const findings: string[] = []
   const charCount = input.length
 
   if (charCount > MAX_INPUT_CHARS) {
@@ -42,7 +41,13 @@ export function gate(input: string): GateResult {
     }
   }
 
-  const scanResult = scanPasteInput(input)
+  return assessScanResult(scanPasteInput(input), charCount)
+}
+
+// Shared by paste and model-response boundaries. Keep severity and capability
+// decisions in one place; callers supply metadata, never credential contents.
+export function assessScanResult(scanResult: ScanResult, charCount: number): GateResult {
+  const findings: string[] = []
   let recommendedTransition: StateTransition | null = null
 
   for (const tobira of scanResult.fired) {
