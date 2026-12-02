@@ -1,5 +1,6 @@
 import { ProjectObservationPanel } from './ProjectObservationPanel'
 import { useState } from 'react'
+import { KeyEntry } from './KeyEntry'
 import type { DirectiveState } from '@/lib/types'
 import type { IntegrityState } from '@/lib/integrity'
 import { INTEGRITY_STATES } from '@/lib/integrity'
@@ -51,7 +52,6 @@ function ModelCollaboratorPanel({
   const [status,        setStatus]        = useState<Status>('idle')
   const [errorMsg,      setErrorMsg]      = useState<string | null>(null)
   const [gateResult,    setGateResult]    = useState<GateResult | null>(null)
-  const [keyInput,      setKeyInput]      = useState('')
   const [fields,        setFields]        = useState<Record<string, string>>({
     identity: '', philosophy: '', buildSequencing: '', unstatedConstraints: '',
   })
@@ -64,37 +64,8 @@ function ModelCollaboratorPanel({
   const hasKey    = apiKey.trim().length > 0
 
   const selectedProject   = PROJECTS.find(p => p.id === selectedId)
+  const canGenerate = !!selectedProject && hasKey
   const existingNarrative = state.projectNarratives?.[selectedId]
-
-  if (!hasKey) {
-    return (
-      <div style={{ display:'flex', flexDirection:'column', gap:'20px' }}>
-        <div style={{ padding:'16px', background:'var(--surface)', border:'1px solid var(--border-color)', borderRadius:'4px' }}>
-          <p style={sHead}>API KEY REQUIRED</p>
-          <p style={{ ...hint, marginTop:'8px', marginBottom:'16px' }}>
-            Key is held in session memory only and cleared on reset. Never logged. Never persisted.
-          </p>
-          <div style={{ display:'flex', gap:'8px' }}>
-            <input
-              type="password"
-              value={keyInput}
-              onChange={e => setKeyInput(e.target.value)}
-              onKeyDown={e => { if (e.key === 'Enter' && keyInput.trim()) onSetApiKey(keyInput.trim()) }}
-              placeholder="sk-ant-..."
-              autoComplete="off"
-              spellCheck={false}
-              style={{ flex:1, background:'var(--cipher)', border:'1px solid var(--border-color)', borderRadius:'3px', color:'var(--vellum)', fontFamily:'var(--mono-font)', fontSize:'11px', padding:'8px 10px' }}
-            />
-            <button onClick={() => { if (keyInput.trim()) onSetApiKey(keyInput.trim()) }}
-              disabled={!keyInput.trim()}
-              style={{ padding:'8px 16px', background:'transparent', border:'1px solid var(--teal)', borderRadius:'3px', cursor:'pointer', fontFamily:'var(--mono-font)', fontSize:'11px', color:'var(--teal)', touchAction:'manipulation', opacity:keyInput.trim() ? 1 : 0.4 }}>
-              Confirm
-            </button>
-          </div>
-        </div>
-      </div>
-    )
-  }
 
   if (!canCall) {
     return (
@@ -112,7 +83,11 @@ function ModelCollaboratorPanel({
   }
 
   async function handleGenerate() {
-    if (!selectedProject) return
+    if (!selectedProject || !hasKey) return
+    // ADR 0004 stopgap: take the key for this one attempt and clear it now, so it
+    // is not held past this call whether the gate blocks, the call fails or it succeeds.
+    const key = apiKey
+    onSetApiKey('')
     setStatus('gating')
     setGateResult(null)
     setErrorMsg(null)
@@ -150,7 +125,7 @@ function ModelCollaboratorPanel({
     }
 
     try {
-      const narrative: NarrativeFields = await callCollaborator(apiKey, projectCtx)
+      const narrative: NarrativeFields = await callCollaborator(key, projectCtx)
       setFields({
         identity:            narrative.identity,
         philosophy:          narrative.philosophy,
@@ -254,11 +229,14 @@ function ModelCollaboratorPanel({
         </div>
       )}
 
+      {/* BYOK stopgap: a key is entered per call, right where the call is made */}
+      {!hasKey && <KeyEntry onSetApiKey={onSetApiKey} />}
+
       {/* Generate button */}
       {!busy && (
         <button onClick={handleGenerate}
-          disabled={!selectedProject}
-          style={{ padding:'10px', background:'transparent', border:`1px solid ${selectedProject ? 'var(--gold)' : 'var(--border-color)'}`, borderRadius:'3px', cursor:selectedProject ? 'pointer' : 'default', fontFamily:'var(--mono-font)', fontSize:'11px', color:selectedProject ? 'var(--gold)' : 'var(--vellum-faint)', letterSpacing:'0.08em', touchAction:'manipulation', opacity:selectedProject ? 1 : 0.5 }}>
+          disabled={!canGenerate}
+          style={{ padding:'10px', background:'transparent', border:`1px solid ${canGenerate ? 'var(--gold)' : 'var(--border-color)'}`, borderRadius:'3px', cursor:canGenerate ? 'pointer' : 'default', fontFamily:'var(--mono-font)', fontSize:'11px', color:canGenerate ? 'var(--gold)' : 'var(--vellum-faint)', letterSpacing:'0.08em', touchAction:'manipulation', opacity:canGenerate ? 1 : 0.5 }}>
           Generate narrative
         </button>
       )}
