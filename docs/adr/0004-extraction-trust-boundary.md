@@ -114,7 +114,7 @@ These add to the five constraints above.
    capped in spend, bound to one route. A stolen pass is worth one capped call.
 7. **The operator's key lives in one custodian** that mints those passes. It
    carries a spend cap at the provider and is rotated with
-   `scripts/provision-cloudflare-secrets.zsh`'s pattern (stdin only, never
+   the pattern in `scripts/provision-cloudflare-secrets.zsh` (PR 129; stdin only, never
    argv, env or file). Which repo is the custodian (`stele-core` or
    `adaptive-response`) is still open; these rules hold either way.
 8. **Other people's keys never enter our page or our servers.** Holding them
