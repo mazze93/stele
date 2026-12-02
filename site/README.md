@@ -23,11 +23,15 @@ workflow on `main`. It runs `pnpm check` and the story check, assembles, and
 uploads with the commit hash, so the live site always maps to a commit.
 
 To create or refresh those two secrets, run this from a clone on your own
-machine. It asks you to sign in to GitHub if needed, takes the Cloudflare token
-at a hidden prompt (or from Proton Pass with `--pass-vault` and `--pass-item`),
-finds the account that owns the `stele` Pages project, checks the token is
-active, sets both secrets, and offers to deploy. It never prints the token, and
-rerunning it is safe. `--check` verifies without setting anything.
+machine. It asks you to sign in to GitHub if needed, then for a Cloudflare
+*bootstrap* token: one you make once in the dashboard (My Profile → API Tokens
+→ Create Token → template "Create Additional Tokens"), typed at a hidden prompt
+or read from Proton Pass with `--pass-vault` and `--pass-item`. With it the
+script creates one deploy token allowed only Pages Write on the account, with a
+one-year expiry, checks the new token can read the `stele` project, sets both
+secrets and offers to deploy. Rerunning updates and rolls that same token
+rather than adding another. It never prints a token. `--check` changes nothing;
+`--existing-token` skips minting and takes a deploy token you already have.
 
 ```sh
 zsh site/provision-deploy-secrets.zsh
