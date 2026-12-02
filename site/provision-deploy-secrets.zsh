@@ -1,46 +1,58 @@
 #!/usr/bin/env zsh
 # =============================================================================
-# provision-deploy-secrets.zsh — Cloudflare deploy credentials into GitHub
+# provision-deploy-secrets.zsh — mint a Cloudflare Pages deploy token, put it
+#                                 in GitHub Actions secrets, optionally deploy
 # =============================================================================
-# Reads a Cloudflare API token (hidden prompt, or Proton Pass), finds the
-# Cloudflare account that owns the Pages project, checks the token is active,
-# and writes CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID as GitHub Actions
-# repository secrets for .github/workflows/deploy-site.yml. Optionally runs
-# that workflow on main and watches it.
+# Default flow (mint):
+#   1. Signs in to GitHub with gh if needed; checks admin on the repository.
+#   2. Takes a Cloudflare *bootstrap* token (hidden prompt, or Proton Pass).
+#      Create it once in the Cloudflare dashboard: My Profile → API Tokens →
+#      Create Token → template "Create Additional Tokens". It can only manage
+#      tokens; it never leaves this machine and is never stored by this script.
+#   3. Creates, or if it already exists updates and rolls, one deploy token
+#      named for the repository and project, allowed only "Pages Write" on one
+#      Cloudflare account, with an expiry.
+#   4. Waits until the new token is active and can read the Pages project.
+#   5. Sets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID on the repository,
+#      and offers to run .github/workflows/deploy-site.yml on main.
 #
-# Deterministic: the account is the one that owns the Pages project, never the
-#   first in a list; the same token and flags always produce the same secrets.
-# Idempotent: secrets are upserts, so a rerun rewrites the same values and
-#   changes nothing else. --check verifies everything and sets nothing.
-# The token never reaches argv, an environment variable, a file or the output.
-#   It lives in one shell variable, goes to Cloudflare through `curl --config -`
-#   on stdin and to `gh secret set` on stdin, and is cleared when used.
+# Deterministic: the token's name, permission, account and expiry day come
+#   only from the flags; the permission group is looked up by exact name.
+# Idempotent: there is only ever one deploy token per name. A rerun updates
+#   that token to the same policy and rolls its value instead of adding a
+#   second token, then rewrites the secrets. --check changes nothing.
+# Secrets never reach argv, an environment variable, a file or the output.
+#   Tokens live in shell variables. curl gets the Authorization header as a
+#   config line on stdin; JSON replies reach jq through pipes (zsh here-strings
+#   would use a temp file); gh secret set gets the value on stdin.
 #
-# Usage:    zsh site/provision-deploy-secrets.zsh [options]
+# Usage:    zsh site/provision-deploy-secrets.zsh [options]   (--help)
 # Requires: zsh 5.8+, gh, curl, jq; pass-cli only with --pass-vault/--pass-item
-# Token:    Cloudflare API token with Account → Cloudflare Pages → Edit
 # Platform: macOS ARM (M-series) + Linux
 # =============================================================================
 
 emulate -R zsh
 setopt err_exit no_unset pipe_fail
-unsetopt xtrace verbose   # tracing would echo the token
+unsetopt xtrace verbose   # tracing would echo tokens
 IFS=$'\n\t'
+zmodload zsh/datetime     # EPOCHSECONDS, same on macOS and Linux
 
 # ── Constants ────────────────────────────────────────────────────────────────
 readonly CF_API='https://api.cloudflare.com/client/v4'
 readonly TOKEN_SECRET='CLOUDFLARE_API_TOKEN'
 readonly ACCOUNT_SECRET='CLOUDFLARE_ACCOUNT_ID'
+readonly PAGES_PERMISSION='Pages Write'
 readonly DEPLOY_WORKFLOW='deploy-site.yml'
 readonly DEPLOY_REF='main'
 readonly TOKEN_PATTERN='^[A-Za-z0-9_-]{20,}$'
 readonly ACCOUNT_PATTERN='^[0-9a-f]{32}$'
+readonly ACTIVE_TRIES=10   # a new token can take a few seconds to go live
 
 # ── Settings (flags override) ────────────────────────────────────────────────
-typeset -g REPO='mazze93/stele' PROJECT='stele' ACCOUNT_ID=''
+typeset -g REPO='mazze93/stele' PROJECT='stele' ACCOUNT_ID='' TOKEN_NAME=''
 typeset -g PASS_VAULT='' PASS_ITEM='' PASS_FIELD='password'
-typeset -g MODE='set' DEPLOY='ask'
-typeset -g CF_TOKEN=''
+typeset -g MODE='set' SOURCE='mint' DEPLOY='ask' EXPIRES_DAYS=365
+typeset -g CF_AUTH='' CF_TOKEN='' TOKEN_ID='' PERM_ID=''
 typeset -ga DONE_STEPS=() NEXT_STEPS=()
 
 # ── Color helpers (skip formatting when not a TTY) ───────────────────────────
@@ -56,20 +68,26 @@ die()     { err "$*"; exit 1; }
 section() { printf '\n%s▸ %s%s\n' "$tty_bold" "$*" "$tty_reset"; }
 
 # ── Cleanup ──────────────────────────────────────────────────────────────────
-# Nothing is written to disk; the only thing to clear is the token variable.
-cleanup() { CF_TOKEN=''; unset CF_TOKEN; }
+# Nothing is written to disk; the only things to clear are the token variables.
+clear_auth()  { CF_AUTH=''; }
+clear_token() { CF_TOKEN=''; }
+cleanup()     { clear_auth; clear_token; }
 
 usage() {
   cat <<'EOF'
 Usage: zsh site/provision-deploy-secrets.zsh [options]
 
-  --repo OWNER/NAME     GitHub repository to receive the secrets  [mazze93/stele]
-  --project NAME        Cloudflare Pages project to deploy        [stele]
-  --account-id ID       use this Cloudflare account instead of discovering it
-  --pass-vault VAULT    read the token from Proton Pass (with --pass-item)
+  --repo OWNER/NAME     repository that receives the secrets     [mazze93/stele]
+  --project NAME        Cloudflare Pages project                  [stele]
+  --account-id ID       Cloudflare account id (asked for if left out)
+  --token-name NAME     deploy token name  [github-actions:<repo>:pages:<project>]
+  --expires-days N      deploy token lifetime in days, 0 for none [365]
+  --existing-token      skip minting; paste an existing Pages deploy token
+  --pass-vault VAULT    read the pasted token from Proton Pass (with --pass-item):
+                        the bootstrap token, or the deploy token with --existing-token
   --pass-item TITLE     Proton Pass item title
   --pass-field FIELD    Proton Pass field                         [password]
-  --check               verify GitHub access and the token; set nothing
+  --check               verify everything; create, roll and set nothing
   --deploy              after setting the secrets, deploy main and watch it
   --no-deploy           set the secrets and stop, without asking
   -h, --help            show this help
@@ -80,19 +98,23 @@ EOF
 parse_args() {
   while (( $# )); do
     case $1 in
-      --repo)       REPO=${2:?--repo needs OWNER/NAME}; shift 2 ;;
-      --project)    PROJECT=${2:?--project needs a name}; shift 2 ;;
-      --account-id) ACCOUNT_ID=${2:?--account-id needs an id}; shift 2 ;;
-      --pass-vault) PASS_VAULT=${2:?--pass-vault needs a vault}; shift 2 ;;
-      --pass-item)  PASS_ITEM=${2:?--pass-item needs a title}; shift 2 ;;
-      --pass-field) PASS_FIELD=${2:?--pass-field needs a field}; shift 2 ;;
-      --check)      MODE='check'; shift ;;
-      --deploy)     DEPLOY='yes'; shift ;;
-      --no-deploy)  DEPLOY='no'; shift ;;
-      -h|--help)    usage; exit 0 ;;
-      *)            die "Unknown option: $1 (see --help)" ;;
+      --repo)           REPO=${2:?--repo needs OWNER/NAME}; shift 2 ;;
+      --project)        PROJECT=${2:?--project needs a name}; shift 2 ;;
+      --account-id)     ACCOUNT_ID=${2:?--account-id needs an id}; shift 2 ;;
+      --token-name)     TOKEN_NAME=${2:?--token-name needs a name}; shift 2 ;;
+      --expires-days)   EXPIRES_DAYS=${2:?--expires-days needs a number}; shift 2 ;;
+      --existing-token) SOURCE='existing'; shift ;;
+      --pass-vault)     PASS_VAULT=${2:?--pass-vault needs a vault}; shift 2 ;;
+      --pass-item)      PASS_ITEM=${2:?--pass-item needs a title}; shift 2 ;;
+      --pass-field)     PASS_FIELD=${2:?--pass-field needs a field}; shift 2 ;;
+      --check)          MODE='check'; shift ;;
+      --deploy)         DEPLOY='yes'; shift ;;
+      --no-deploy)      DEPLOY='no'; shift ;;
+      -h|--help)        usage; exit 0 ;;
+      *)                die "Unknown option: $1 (see --help)" ;;
     esac
   done
+  : ${TOKEN_NAME:=github-actions:$REPO:pages:$PROJECT}
   validate_args
 }
 
@@ -105,6 +127,9 @@ validate_args() {
   fi
   if [[ -n $ACCOUNT_ID && ! $ACCOUNT_ID =~ $ACCOUNT_PATTERN ]]; then
     die "--account-id must be 32 lowercase hex characters"
+  fi
+  if [[ ! $EXPIRES_DAYS =~ '^[0-9]+$' ]] || (( EXPIRES_DAYS > 3650 )); then
+    die "--expires-days must be a whole number from 0 to 3650"
   fi
   if [[ -n $PASS_VAULT && -z $PASS_ITEM ]] || [[ -z $PASS_VAULT && -n $PASS_ITEM ]]; then
     die "--pass-vault and --pass-item go together"
@@ -175,86 +200,218 @@ set_secret() {
   DONE_STEPS+=("Set $name on $REPO")
 }
 
-# ── Cloudflare ───────────────────────────────────────────────────────────────
-read_token() {
-  section "Cloudflare API token"
+# ── Cloudflare plumbing ──────────────────────────────────────────────────────
+# cf_call TOKEN_VAR METHOD API_PATH [JSON_BODY] — prints Cloudflare's reply.
+# TOKEN_VAR names the variable holding the token, so the value is expanded
+# only inside the builtin print and reaches curl on stdin, never in argv.
+# Bodies carry names, ids and policies only, never a secret.
+cf_call() {
+  local var=$1 method=$2 api_path=$3 body=${4-}
+  local -a args=(--silent --show-error --max-time 20 --retry 2 --config -
+                 --request "$method")
+  if [[ -n $body ]]; then
+    args+=(--header 'Content-Type: application/json' --data-raw "$body")
+  fi
+  print -r -- "header = \"Authorization: Bearer ${(P)var}\"" \
+    | curl $args "${CF_API}${api_path}"
+}
+
+# jget JSON [jq args...] — jq over a pipe, so secrets in JSON never touch a
+# temp file.
+jget() { print -r -- "$1" | jq "${@:2}"; }
+
+# Prints a Cloudflare reply's error codes and messages only.
+cf_errors() {
+  jget "$1" -r '[.errors[]? | "\(.code) \(.message)"] | join("; ") | if . == "" then "no detail" else . end'
+}
+
+# cf_ok JSON — succeeds when Cloudflare reports success.
+cf_ok() { jget "$1" -e '.success == true' >/dev/null; }
+
+# read_secret_into VAR LABEL — hidden prompt, or Proton Pass with --pass-*.
+read_secret_into() {
+  local var=$1 label=$2 value=''
   if [[ -n $PASS_VAULT ]]; then
-    info "Reading the token from Proton Pass: $PASS_VAULT / $PASS_ITEM / $PASS_FIELD"
-    CF_TOKEN=$(pass-cli item view --vault-name "$PASS_VAULT" \
+    info "Reading the $label from Proton Pass: $PASS_VAULT / $PASS_ITEM / $PASS_FIELD"
+    value=$(pass-cli item view --vault-name "$PASS_VAULT" \
       --item-title "$PASS_ITEM" --field "$PASS_FIELD" 2>/dev/null) \
       || die "pass-cli couldn't read that field (is pass-cli signed in?)"
   else
-    if [[ ! -t 0 ]]; then die "Run this in a terminal so the token can be typed hidden"; fi
-    info "The token needs Account → Cloudflare Pages → Edit on the account that owns '$PROJECT'"
-    read -rs 'CF_TOKEN?Paste the Cloudflare API token (input hidden): '
+    if [[ ! -t 0 ]]; then die "Run this in a terminal so the $label can be typed hidden"; fi
+    read -rs "value?Paste the $label (input hidden): "
     print -u2 ''
   fi
-  CF_TOKEN=${CF_TOKEN//[[:space:]]/}
-  if [[ ! $CF_TOKEN =~ $TOKEN_PATTERN ]]; then
+  value=${value//[[:space:]]/}
+  if [[ ! $value =~ $TOKEN_PATTERN ]]; then
     die "That doesn't look like a Cloudflare API token (letters, digits, - and _ only)"
   fi
-  info "Token read (${#CF_TOKEN} characters; value not shown)"
+  typeset -g "$var=$value"
+  value=''
+  info "${(C)label} read (${#${(P)var}} characters; value not shown)"
 }
 
-# cf_get API_PATH — prints Cloudflare's JSON reply. The Authorization header
-# reaches curl as a config line on stdin, so the token is never in argv.
-cf_get() {
-  print -r -- "header = \"Authorization: Bearer ${CF_TOKEN}\"" \
-    | curl --silent --show-error --max-time 20 --retry 2 --config - "${CF_API}$1"
-}
-
-# Reads a Cloudflare reply on stdin; prints its error codes and messages only.
-cf_errors() {
-  jq -r '[.errors[]? | "\(.code) \(.message)"] | join("; ") | if . == "" then "no detail" else . end'
-}
-
-candidate_accounts() {
-  if [[ -n $ACCOUNT_ID ]]; then print -r -- $ACCOUNT_ID; return 0; fi
-  local body
-  body=$(cf_get '/accounts?per_page=50') || die "Couldn't reach the Cloudflare API"
-  if ! jq -e '.success == true' <<<"$body" >/dev/null; then
-    die "Cloudflare refused the account list ($(cf_errors <<<"$body")). Pass --account-id if this token is account-scoped."
-  fi
-  # Sorted so the result never depends on the API's list order.
-  jq -r '.result[].id' <<<"$body" | LC_ALL=C sort
-}
-
-discover_account() {
-  section "Finding the account that owns Pages project '$PROJECT'"
-  local -a ids owners=()
-  ids=(${(f)"$(candidate_accounts)"})
-  local id
-  for id in $ids; do
-    if [[ ! $id =~ $ACCOUNT_PATTERN ]]; then continue; fi
-    if cf_get "/accounts/$id/pages/projects/$PROJECT" | jq -e '.success == true' >/dev/null; then
-      owners+=($id)
+# token_status TOKEN_VAR — prints the token's status from Cloudflare, or "".
+# User tokens verify on the user route, account-owned ones on the account route.
+token_status() {
+  local var=$1 endpoint body
+  for endpoint in '/user/tokens/verify' "/accounts/${ACCOUNT_ID:-none}/tokens/verify"; do
+    body=$(cf_call $var GET "$endpoint") || continue
+    if cf_ok "$body"; then
+      jget "$body" -r '.result.status // ""'
+      return 0
     fi
   done
-  case $#owners in
-    0) die "No account this token can see has a Pages project named '$PROJECT'. Check the token's account and its Pages permission." ;;
-    1) ACCOUNT_ID=$owners[1] ;;
-    *) die "Several accounts have a project named '$PROJECT' (${(j:, :)owners}); rerun with --account-id" ;;
-  esac
-  info "Account $ACCOUNT_ID owns '$PROJECT', and the token can read it"
+  print -r -- ''
 }
 
-verify_token() {
-  section "Checking the token is active"
-  local endpoint body state='' expires=''
-  # Account-owned tokens only verify on the account route; user tokens on the user route.
-  for endpoint in "/accounts/$ACCOUNT_ID/tokens/verify" '/user/tokens/verify'; do
-    body=$(cf_get "$endpoint") || continue
-    state=$(jq -r 'if .success == true then .result.status else "" end' <<<"$body")
-    if [[ -n $state ]]; then
-      expires=$(jq -r '.result.expires_on // "no expiry set"' <<<"$body")
-      break
-    fi
-  done
+# ── Cloudflare: bootstrap and account ────────────────────────────────────────
+read_bootstrap_token() {
+  section "Cloudflare bootstrap token"
+  info "Needs one token that can create tokens. If you don't have one: Cloudflare dashboard"
+  info "→ My Profile → API Tokens → Create Token → template \"Create Additional Tokens\"."
+  read_secret_into CF_AUTH 'bootstrap token'
+  local state
+  state=$(token_status CF_AUTH)
   if [[ $state != active ]]; then
-    die "The token isn't active (status: ${state:-unknown}). Create one with Account → Cloudflare Pages → Edit."
+    die "The bootstrap token isn't active (status: ${state:-unknown})"
   fi
-  info "Token is active; expires: $expires"
-  info "Pages write access is proven only by a deploy; reading '$PROJECT' worked"
+  info "Bootstrap token is active"
+}
+
+resolve_account_id() {
+  section "Cloudflare account"
+  if [[ -z $ACCOUNT_ID ]]; then
+    if [[ ! -t 0 ]]; then die "Pass --account-id (no terminal to ask in)"; fi
+    info "It's in the dashboard URL (dash.cloudflare.com/<account id>/...) and on the account overview."
+    read -r 'ACCOUNT_ID?Cloudflare account id: '
+    ACCOUNT_ID=${ACCOUNT_ID//[[:space:]]/}
+  fi
+  if [[ ! $ACCOUNT_ID =~ $ACCOUNT_PATTERN ]]; then
+    die "The account id must be 32 lowercase hex characters"
+  fi
+  info "Using account $ACCOUNT_ID"
+}
+
+find_pages_permission() {
+  local body ids
+  body=$(cf_call CF_AUTH GET '/user/tokens/permission_groups?name=Pages%20Write') \
+    || die "Couldn't reach the Cloudflare API"
+  if ! cf_ok "$body"; then
+    die "Cloudflare refused the permission list ($(cf_errors "$body")). The bootstrap token needs API Tokens Write."
+  fi
+  ids=$(jget "$body" -r --arg n "$PAGES_PERMISSION" '[.result[] | select(.name == $n) | .id] | sort | join(" ")')
+  if [[ ! $ids =~ '^[0-9a-f]{32}$' ]]; then
+    die "Expected exactly one '$PAGES_PERMISSION' permission group, found: ${ids:-none}"
+  fi
+  PERM_ID=$ids
+  info "Permission group '$PAGES_PERMISSION': $PERM_ID"
+}
+
+# Sets TOKEN_ID to the one existing deploy token named TOKEN_NAME, or ''.
+find_deploy_token() {
+  local body ids
+  body=$(cf_call CF_AUTH GET '/user/tokens?per_page=50') || die "Couldn't reach the Cloudflare API"
+  if ! cf_ok "$body"; then die "Cloudflare refused the token list ($(cf_errors "$body"))"; fi
+  if (( $(jget "$body" -r '.result_info.total_pages // 1') > 1 )); then
+    die "More than 50 user tokens; this script reads one page. Delete unused tokens, then rerun."
+  fi
+  ids=$(jget "$body" -r --arg n "$TOKEN_NAME" '[.result[] | select(.name == $n) | .id] | sort | join(" ")')
+  local -a found=(${(s: :)ids})
+  case $#found in
+    0) TOKEN_ID=''; info "No token named '$TOKEN_NAME' yet; one will be created" ;;
+    1) TOKEN_ID=$found[1]; info "Token '$TOKEN_NAME' exists ($TOKEN_ID); it will be updated and rolled" ;;
+    *) die "Several tokens are named '$TOKEN_NAME' ($ids). Delete the extras in the dashboard, then rerun." ;;
+  esac
+}
+
+# ── Cloudflare: mint ─────────────────────────────────────────────────────────
+# token_body [STATUS] — the policy comes only from the flags; the expiry is
+# rounded down to a UTC day so reruns on one day send the same body.
+token_body() {
+  local expires=null
+  if (( EXPIRES_DAYS > 0 )); then
+    expires=$(jq -n --argjson t $(( EPOCHSECONDS + EXPIRES_DAYS * 86400 )) \
+      '(($t / 86400 | floor) * 86400) | todate')
+  fi
+  jq -cn --arg name "$TOKEN_NAME" --arg perm "$PERM_ID" --arg acct "$ACCOUNT_ID" \
+    --arg status "${1-}" --argjson expires "$expires" '
+    {name: $name,
+     policies: [{effect: "allow", permission_groups: [{id: $perm}],
+                 resources: {("com.cloudflare.api.account." + $acct): "*"}}]}
+    + (if $expires == null then {} else {expires_on: $expires} end)
+    + (if $status == "" then {} else {status: $status} end)'
+}
+
+create_deploy_token() {
+  local body
+  body=$(cf_call CF_AUTH POST '/user/tokens' "$(token_body)") || die "Couldn't reach the Cloudflare API"
+  if ! cf_ok "$body"; then die "Cloudflare refused to create the token ($(cf_errors "$body"))"; fi
+  TOKEN_ID=$(jget "$body" -r '.result.id')
+  CF_TOKEN=$(jget "$body" -r '.result.value')
+  body=''
+  info "Created token '$TOKEN_NAME' ($TOKEN_ID)"
+  DONE_STEPS+=("Created Cloudflare token '$TOKEN_NAME'")
+}
+
+update_and_roll_deploy_token() {
+  local body
+  body=$(cf_call CF_AUTH PUT "/user/tokens/$TOKEN_ID" "$(token_body active)") \
+    || die "Couldn't reach the Cloudflare API"
+  if ! cf_ok "$body"; then die "Cloudflare refused to update the token ($(cf_errors "$body"))"; fi
+  info "Updated token '$TOKEN_NAME' to the expected policy"
+  body=$(cf_call CF_AUTH PUT "/user/tokens/$TOKEN_ID/value" '{}') || die "Couldn't reach the Cloudflare API"
+  if ! cf_ok "$body"; then die "Cloudflare refused to roll the token ($(cf_errors "$body"))"; fi
+  CF_TOKEN=$(jget "$body" -r '.result')
+  body=''
+  info "Rolled token '$TOKEN_NAME'; its previous value no longer works"
+  DONE_STEPS+=("Updated and rolled Cloudflare token '$TOKEN_NAME'")
+}
+
+wait_until_active() {
+  local attempt state=''
+  for attempt in {1..$ACTIVE_TRIES}; do
+    state=$(token_status CF_TOKEN)
+    if [[ $state == active ]]; then info "Deploy token is active"; return 0; fi
+    sleep 2
+  done
+  die "The new deploy token didn't become active (status: ${state:-unknown})"
+}
+
+check_project_access() {
+  local body
+  body=$(cf_call CF_TOKEN GET "/accounts/$ACCOUNT_ID/pages/projects/$PROJECT") \
+    || die "Couldn't reach the Cloudflare API"
+  if ! cf_ok "$body"; then
+    die "The deploy token can't read Pages project '$PROJECT' on account $ACCOUNT_ID ($(cf_errors "$body")). Check the account id."
+  fi
+  info "Deploy token can read Pages project '$PROJECT'"
+}
+
+mint_deploy_token() {
+  read_bootstrap_token
+  resolve_account_id
+  section "Deploy token '$TOKEN_NAME'"
+  find_pages_permission
+  find_deploy_token
+  if [[ $MODE == check ]]; then clear_auth; return 0; fi
+  if [[ -z $TOKEN_ID ]]; then create_deploy_token; else update_and_roll_deploy_token; fi
+  clear_auth   # the bootstrap token isn't needed past this point
+  if [[ ! $CF_TOKEN =~ $TOKEN_PATTERN ]]; then die "Cloudflare returned no usable token value"; fi
+  wait_until_active
+  check_project_access
+}
+
+# ── Cloudflare: existing token (--existing-token) ────────────────────────────
+use_existing_token() {
+  section "Cloudflare deploy token"
+  info "The token needs Account → Cloudflare Pages → Edit on the account that owns '$PROJECT'"
+  read_secret_into CF_TOKEN 'deploy token'
+  resolve_account_id
+  local state
+  state=$(token_status CF_TOKEN)
+  if [[ $state != active ]]; then die "The token isn't active (status: ${state:-unknown})"; fi
+  info "Token is active"
+  check_project_access
 }
 
 # ── Deploy ───────────────────────────────────────────────────────────────────
@@ -305,8 +462,8 @@ run_deploy() {
 print_summary() {
   section "Done"
   if [[ $MODE == check ]]; then
-    DONE_STEPS+=("Checked GitHub admin on $REPO and the token against account $ACCOUNT_ID; set nothing")
-    NEXT_STEPS+=("Rerun without --check to set the secrets")
+    DONE_STEPS+=("Checked GitHub admin on $REPO and Cloudflare access; changed nothing")
+    NEXT_STEPS+=("Rerun without --check to create or roll the token and set the secrets")
   elif (( ! ${DONE_STEPS[(I)Deployed*]} )); then
     NEXT_STEPS+=("Deploy: gh workflow run $DEPLOY_WORKFLOW --repo $REPO --ref $DEPLOY_REF")
   fi
@@ -325,13 +482,11 @@ main() {
   parse_args "$@"
   check_dependencies
   ensure_github_auth
-  read_token
-  discover_account
-  verify_token
+  if [[ $SOURCE == mint ]]; then mint_deploy_token; else use_existing_token; fi
   if [[ $MODE == check ]]; then cleanup; print_summary; return 0; fi
   section "Writing GitHub Actions secrets on $REPO"
   print -rn -- "$CF_TOKEN" | set_secret $TOKEN_SECRET
-  cleanup   # the token isn't needed past this point
+  clear_token   # the deploy token isn't needed past this point
   print -rn -- "$ACCOUNT_ID" | set_secret $ACCOUNT_SECRET
   if want_deploy; then run_deploy; fi
   print_summary
