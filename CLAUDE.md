@@ -112,16 +112,17 @@ not a convention. Violating it opens an attack surface before the gate exists.
 
 **Group 5 — Custom modes (parallel to Groups 2–3)** ✓ COMPLETE
 - `SessionMode` is now `string`; `CustomMode` data registry lives in `src/data/modes.ts`
-- Built-in modes protected from deletion; user modes forkable from any existing
+- Built-in modes protected from deletion; custom-mode registry exists (fork UI remains open)
 - `state.userModes: CustomMode[]` and `state.projectNarratives` added to `DirectiveState`
 
 ---
 
-## CURRENT STATE — v1.0.0, Groups 1–5 complete + T-006 wired
+## CURRENT STATE — v1.2.0, Groups 1–5 complete + response gates wired
 
-All build groups are complete and wired. Released at v1.0.0 (May 2026;
-`src/lib/version.ts`). `bundle.html` is the primary deliverable — a single
-self-contained file dropped into a Claude session.
+The build groups were completed for v1.0.0; the current release is v1.2.0
+(`package.json`, tag `v1.2.0`). `src/lib/version.ts` receives the package version
+through Vite rather than maintaining a second literal. `bundle.html` remains
+the primary deliverable — a single self-contained file dropped into a Claude session.
 
 Grown since the v1.0.0 build groups (all post-date the sequencing above):
 - `stele-core/` — separate Node service (own package.json, npm): Prisma
@@ -148,15 +149,15 @@ Grown since the v1.0.0 build groups (all post-date the sequencing above):
   order, is the cold-resume path for a long session. Append; never re-scaffold.
 
 **Fully wired:**
-- `integrity.ts` — `escalate()` called from `App.handleGateResult`; transitions fire on every TOBIRA
-- `tripwires.ts` — `scanInput()` called from `security.gate()`; `gate()` called in InheritPanel and CollaboratorPanel before any API call
-- `audit.ts` — `appendEntry()` called via `handleAuditEntry` ref; `auditTrailRef` is a `useRef` (no re-render per entry)
+- `integrity.ts` — `enforcement.ts` calls `escalate()`; `App.handleGateResult` latches the decision before queued audit writes
+- `tripwires.ts` — `scanPasteInput()` called from `security.gate()`; both panels gate input before API calls, and `extractor.ts` gates model responses
+- `audit.ts` — writes serialize through `auditQueueRef`; completed trails publish to React state and the optional durable mirror, with a superseded-session guard
 - `compiler.ts` — `integrityBlock()` emits ZANSHIN/UNHEIMLICH/WABI/EPOCHÉ language; EPOCHÉ replaces all other sections; compile-time warning on openQuestions that aren't genuine questions
-- `App.tsx` — EPOCHÉ lockout is a full UI replacement (glyph, fired TOBIRA list, reset-only path); `auditCount` state syncs on every `handleAuditEntry` call
-- `InheritPanel.tsx` — paste zone, gate-then-extract, per-field confirm, EPOCHÉ/WABI branches distinct; T-006 YUGAMI+TESSITURA pass on API response before `validatePatch()`
+- `App.tsx` — EPOCHÉ lockout is a full UI replacement (glyph, fired TOBIRA list, reset-only path); the visible audit count derives from the published trail
+- `InheritPanel.tsx` — paste zone, gate-then-extract, per-field confirm, EPOCHÉ/WABI branches distinct; model-response decisions reach `onGateResult` before rejected content can reach review
 - `CollaboratorPanel.tsx` — active-projects-only selector, philosopher-scribe narrative, editable fields, session-only persistence note
 - `modes.ts` — `CustomMode` registry; `BUILT_IN_MODES` protected; `findMode()` merges user modes
-- `extractor.ts` — T-006 wired: scans API response payload for YUGAMI+TESSITURA before returning to InheritPanel
+- `extractor.ts` — both operations scan raw and decoded response text; patch structure receives YUGAMI/TESSITURA checks; schema rejection publishes YUGAMI before withholding content
 
 ---
 
@@ -210,8 +211,9 @@ test` runs the `node --test` suite in `stele-core/test/` (chain encoding, the
 
 ## CI
 
-`.github/workflows/typecheck.yml` runs on every push and pull request, in two
-jobs. The app job: pnpm 12 / Node 24, `pnpm install --frozen-lockfile`, then
+`.github/workflows/typecheck.yml` runs on every push and pull request, in three
+jobs (app, stele-core, pinned gate/runner pairing). The app job uses pnpm 12 /
+Node 24, `pnpm install --frozen-lockfile`, then
 `npx tsc -b --noEmit`, `pnpm lint`, and `pnpm test`. Use `-b`: the root
 tsconfig is a solution file, so plain `tsc --noEmit` checks zero files and
 exits 0. The `stele-core` job: `npm ci`, `prisma generate`, `tsc --noEmit`,

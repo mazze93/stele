@@ -420,10 +420,12 @@ built to detect. The following boundaries remain explicit:
   capabilities and server-owned chain hashes. Network errors or tab closure can
   still leave durable omissions. A valid chain proves internal consistency of
   stored metadata, not completeness, raw-paste attestation, or writer truth.
-- **One unpatched build-only advisory remains.** GHSA-vfj7-8cjw-p6xm reaches
-  `braces` through the single-file build plugin. Its glob patterns come from
-  trusted build configuration, not paste content; no patched upstream release
-  was listed on 2026-10-16. Exact audits are in the research evidence directory.
+- **Dependency audit status is dated evidence.** On 2026-10-26, both the app
+  and core lockfiles report zero known advisories after updating Zod, Hono,
+  fast-uri, and core's development-only undici. The prior build-only advisory
+  is absent from the current app audit. See the
+  [reconciliation record](docs/research/reconciliation-2026-10-26.md) for the
+  validation scope and remaining architectural limits.
 
 ## Reproducible gate/runner pairing
 
