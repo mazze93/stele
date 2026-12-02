@@ -1,10 +1,14 @@
 #!/usr/bin/env zsh
 # =============================================================================
-# provision-deploy-secrets.zsh — mint a Cloudflare Pages deploy token, put it
-#                                 in GitHub Actions secrets, optionally deploy
+# provision-cloudflare-secrets.zsh — mint a Cloudflare Pages deploy token for
+#   any GitHub repository, put it in Actions secrets, optionally run a deploy
 # =============================================================================
+# Reusable across projects: the target repository and Pages project come from
+# --repo/--project, or are asked for, suggesting this clone's GitHub remote.
+#
 # Default flow (mint):
-#   1. Signs in to GitHub with gh if needed; checks admin on the repository.
+#   1. Asks for the target, signs in to GitHub with gh if needed, and checks
+#      admin on the repository.
 #   2. Takes a Cloudflare *bootstrap* token (hidden prompt, or Proton Pass).
 #      Create it once in the Cloudflare dashboard: My Profile → API Tokens →
 #      Create Token → template "Create Additional Tokens". It can only manage
@@ -13,8 +17,8 @@
 #      named for the repository and project, allowed only "Pages Write" on one
 #      Cloudflare account, with an expiry.
 #   4. Waits until the new token is active and can read the Pages project.
-#   5. Sets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID on the repository,
-#      and offers to run .github/workflows/deploy-site.yml on main.
+#   5. Sets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID (names overridable)
+#      on the repository, and offers to run a deploy workflow you pick.
 #
 # Deterministic: the token's name, permission, account and expiry day come
 #   only from the flags; the permission group is looked up by exact name.
@@ -26,8 +30,8 @@
 #   config line on stdin; JSON replies reach jq through pipes (zsh here-strings
 #   would use a temp file); gh secret set gets the value on stdin.
 #
-# Usage:    zsh site/provision-deploy-secrets.zsh [options]   (--help)
-# Requires: zsh 5.8+, gh, curl, jq; pass-cli only with --pass-vault/--pass-item
+# Usage:    zsh scripts/provision-cloudflare-secrets.zsh [options]   (--help)
+# Requires: zsh 5.8+, gh, curl, jq, git; pass-cli only with --pass-vault/--pass-item
 # Platform: macOS ARM (M-series) + Linux
 # =============================================================================
 
@@ -39,17 +43,15 @@ zmodload zsh/datetime     # EPOCHSECONDS, same on macOS and Linux
 
 # ── Constants ────────────────────────────────────────────────────────────────
 readonly CF_API='https://api.cloudflare.com/client/v4'
-readonly TOKEN_SECRET='CLOUDFLARE_API_TOKEN'
-readonly ACCOUNT_SECRET='CLOUDFLARE_ACCOUNT_ID'
 readonly PAGES_PERMISSION='Pages Write'
-readonly DEPLOY_WORKFLOW='deploy-site.yml'
-readonly DEPLOY_REF='main'
 readonly TOKEN_PATTERN='^[A-Za-z0-9_-]{20,}$'
 readonly ACCOUNT_PATTERN='^[0-9a-f]{32}$'
 readonly ACTIVE_TRIES=10   # a new token can take a few seconds to go live
 
 # ── Settings (flags override) ────────────────────────────────────────────────
-typeset -g REPO='mazze93/stele' PROJECT='stele' ACCOUNT_ID='' TOKEN_NAME=''
+typeset -g REPO='' PROJECT='' ACCOUNT_ID='' TOKEN_NAME=''
+typeset -g TOKEN_SECRET='CLOUDFLARE_API_TOKEN' ACCOUNT_SECRET='CLOUDFLARE_ACCOUNT_ID'
+typeset -g DEPLOY_WORKFLOW='' DEPLOY_REF=''
 typeset -g PASS_VAULT='' PASS_ITEM='' PASS_FIELD='password'
 typeset -g MODE='set' SOURCE='mint' DEPLOY='ask' EXPIRES_DAYS=365
 typeset -g CF_AUTH='' CF_TOKEN='' TOKEN_ID='' PERM_ID=''
@@ -75,10 +77,10 @@ cleanup()     { clear_auth; clear_token; }
 
 usage() {
   cat <<'EOF'
-Usage: zsh site/provision-deploy-secrets.zsh [options]
+Usage: zsh scripts/provision-cloudflare-secrets.zsh [options]
 
-  --repo OWNER/NAME     repository that receives the secrets     [mazze93/stele]
-  --project NAME        Cloudflare Pages project                  [stele]
+  --repo OWNER/NAME     repository that receives the secrets  [asked; suggests this clone]
+  --project NAME        Cloudflare Pages project              [asked; suggests repo name]
   --account-id ID       Cloudflare account id (asked for if left out)
   --token-name NAME     deploy token name  [github-actions:<repo>:pages:<project>]
   --expires-days N      deploy token lifetime in days, 0 for none [365]
@@ -87,8 +89,12 @@ Usage: zsh site/provision-deploy-secrets.zsh [options]
                         the bootstrap token, or the deploy token with --existing-token
   --pass-item TITLE     Proton Pass item title
   --pass-field FIELD    Proton Pass field                         [password]
+  --token-secret NAME   GitHub secret for the token           [CLOUDFLARE_API_TOKEN]
+  --account-secret NAME GitHub secret for the account id      [CLOUDFLARE_ACCOUNT_ID]
+  --workflow FILE       deploy workflow to run after          [asked; blank skips]
+  --ref BRANCH          branch to deploy                      [repo default branch]
   --check               verify everything; create, roll and set nothing
-  --deploy              after setting the secrets, deploy main and watch it
+  --deploy              after setting the secrets, run the workflow and watch it
   --no-deploy           set the secrets and stop, without asking
   -h, --help            show this help
 EOF
@@ -104,6 +110,10 @@ parse_args() {
       --token-name)     TOKEN_NAME=${2:?--token-name needs a name}; shift 2 ;;
       --expires-days)   EXPIRES_DAYS=${2:?--expires-days needs a number}; shift 2 ;;
       --existing-token) SOURCE='existing'; shift ;;
+      --token-secret)   TOKEN_SECRET=${2:?--token-secret needs a name}; shift 2 ;;
+      --account-secret) ACCOUNT_SECRET=${2:?--account-secret needs a name}; shift 2 ;;
+      --workflow)       DEPLOY_WORKFLOW=${2:?--workflow needs a file name}; shift 2 ;;
+      --ref)            DEPLOY_REF=${2:?--ref needs a branch}; shift 2 ;;
       --pass-vault)     PASS_VAULT=${2:?--pass-vault needs a vault}; shift 2 ;;
       --pass-item)      PASS_ITEM=${2:?--pass-item needs a title}; shift 2 ;;
       --pass-field)     PASS_FIELD=${2:?--pass-field needs a field}; shift 2 ;;
@@ -114,17 +124,15 @@ parse_args() {
       *)                die "Unknown option: $1 (see --help)" ;;
     esac
   done
-  : ${TOKEN_NAME:=github-actions:$REPO:pages:$PROJECT}
   validate_args
 }
 
 validate_args() {
-  if [[ ! $REPO =~ '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$' ]]; then
-    die "--repo must look like OWNER/NAME"
-  fi
-  if [[ ! $PROJECT =~ '^[a-z0-9-]+$' ]]; then
-    die "--project must be a Pages project name (lowercase, digits, -)"
-  fi
+  local name
+  for name in $TOKEN_SECRET $ACCOUNT_SECRET; do
+    if [[ ! $name =~ '^[A-Z_][A-Z0-9_]*$' ]]; then die "Secret names must be UPPER_SNAKE_CASE: $name"; fi
+  done
+  if [[ $TOKEN_SECRET == "$ACCOUNT_SECRET" ]]; then die "The two secret names must differ"; fi
   if [[ -n $ACCOUNT_ID && ! $ACCOUNT_ID =~ $ACCOUNT_PATTERN ]]; then
     die "--account-id must be 32 lowercase hex characters"
   fi
@@ -139,12 +147,48 @@ validate_args() {
   fi
 }
 
+# ── Target ───────────────────────────────────────────────────────────────────
+# OWNER/NAME of this clone's GitHub origin, or '' outside a GitHub clone.
+remote_repo_guess() {
+  local url
+  url=$(git config --get remote.origin.url 2>/dev/null) || return 0
+  if [[ $url =~ 'github\.com[:/]([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)$' ]]; then
+    print -r -- ${match[1]%.git}
+  fi
+}
+
+# ask_into VAR LABEL SUGGESTION — keeps a value already set by a flag.
+ask_into() {
+  local var=$1 label=$2 suggestion=$3 answer=''
+  if [[ -n ${(P)var} ]]; then return 0; fi
+  if [[ ! -t 0 ]]; then die "Pass --${label:l:gs/ /-/} (no terminal to ask in)"; fi
+  read -r "answer?$label${suggestion:+ [$suggestion]}: "
+  typeset -g "$var=${${answer:-$suggestion}//[[:space:]]/}"
+}
+
+resolve_target() {
+  section "Target"
+  local guess
+  guess=$(remote_repo_guess)
+  ask_into REPO 'Repo' "$guess"
+  if [[ ! $REPO =~ '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$' ]]; then
+    die "The repository must look like OWNER/NAME"
+  fi
+  guess=${${REPO#*/}:l}
+  ask_into PROJECT 'Project' "${guess//[^a-z0-9-]/-}"
+  if [[ ! $PROJECT =~ '^[a-z0-9-]+$' ]]; then
+    die "The Pages project must be lowercase letters, digits and -"
+  fi
+  : ${TOKEN_NAME:=github-actions:$REPO:pages:$PROJECT}
+  info "Repository $REPO, Pages project '$PROJECT', token '$TOKEN_NAME'"
+}
+
 # ── Pre-flight ───────────────────────────────────────────────────────────────
 check_dependencies() {
   section "Checking tools"
   autoload -Uz is-at-least
   if ! is-at-least 5.8; then die "zsh 5.8 or newer is required (this is $ZSH_VERSION)"; fi
-  local -a need=(gh curl jq) missing=()
+  local -a need=(gh curl jq git) missing=()
   if [[ -n $PASS_VAULT ]]; then need+=(pass-cli); fi
   local cmd
   for cmd in $need; do
@@ -163,12 +207,14 @@ ensure_github_auth() {
     gh auth login --hostname github.com --git-protocol https --web \
       || die "GitHub sign-in didn't finish"
   fi
-  local login admin
+  local login admin branch
   login=$(gh api user --jq .login </dev/null) \
     || die "gh is signed in but can't reach the GitHub API"
   info "Signed in to GitHub as $login"
-  admin=$(gh api "repos/$REPO" --jq .permissions.admin </dev/null) \
+  # Tab-separated: IFS is newline and tab only, so a space wouldn't split.
+  IFS=$'\t' read -r admin branch < <(gh api "repos/$REPO" --jq '"\(.permissions.admin)\t\(.default_branch)"' </dev/null) \
     || die "Can't read $REPO; check the name and your access"
+  : ${DEPLOY_REF:=$branch}
   if [[ $admin != true ]]; then
     die "$login isn't an admin of $REPO; repository secrets need admin"
   fi
@@ -415,18 +461,33 @@ use_existing_token() {
 }
 
 # ── Deploy ───────────────────────────────────────────────────────────────────
+# Picks the workflow to run after the secrets are set, from the repository's list.
+choose_workflow() {
+  if [[ -n $DEPLOY_WORKFLOW ]]; then return 0; fi
+  if [[ ! -t 0 ]]; then
+    if [[ $DEPLOY == yes ]]; then die "--deploy needs --workflow (no terminal to ask in)"; fi
+    return 0
+  fi
+  local -a files
+  files=(${(f)"$(gh api "repos/$REPO/actions/workflows" --jq '.workflows[].path | sub(".*/"; "")' </dev/null | LC_ALL=C sort)"})
+  if (( ! $#files )); then info "$REPO has no workflows to run"; return 0; fi
+  info "Workflows in $REPO: ${(j:, :)files}"
+  read -r "DEPLOY_WORKFLOW?Workflow to run once the secrets are set (blank to skip): "
+  DEPLOY_WORKFLOW=${DEPLOY_WORKFLOW//[[:space:]]/}
+  if [[ -n $DEPLOY_WORKFLOW && ${files[(Ie)$DEPLOY_WORKFLOW]} -eq 0 ]]; then
+    die "$DEPLOY_WORKFLOW isn't one of $REPO's workflows"
+  fi
+}
+
 want_deploy() {
-  case $DEPLOY in
-    yes) return 0 ;;
-    no)  return 1 ;;
-  esac
-  if [[ ! -t 0 ]]; then return 1; fi
+  if [[ $DEPLOY == no || -z $DEPLOY_WORKFLOW ]]; then return 1; fi
+  if [[ $DEPLOY == yes ]]; then return 0; fi
   local reply=''
-  read -r "reply?Deploy $DEPLOY_REF to the live site now with $DEPLOY_WORKFLOW? [y/N]: "
+  read -r "reply?Run $DEPLOY_WORKFLOW on $DEPLOY_REF now (it may deploy to production)? [y/N]: "
   [[ ${reply:l} == y || ${reply:l} == yes ]]
 }
 
-# Newest run id of the deploy workflow on main, or 0. Used as a fence so the
+# Newest run id of the deploy workflow on the ref, or 0. Used as a fence so the
 # run we start is told apart by id, with no dependence on clocks.
 latest_deploy_run() {
   gh run list --repo "$REPO" --workflow "$DEPLOY_WORKFLOW" --branch "$DEPLOY_REF" \
@@ -465,7 +526,7 @@ print_summary() {
     DONE_STEPS+=("Checked GitHub admin on $REPO and Cloudflare access; changed nothing")
     NEXT_STEPS+=("Rerun without --check to create or roll the token and set the secrets")
   elif (( ! ${DONE_STEPS[(I)Deployed*]} )); then
-    NEXT_STEPS+=("Deploy: gh workflow run $DEPLOY_WORKFLOW --repo $REPO --ref $DEPLOY_REF")
+    NEXT_STEPS+=("Deploy: gh workflow run ${DEPLOY_WORKFLOW:-<workflow>} --repo $REPO --ref $DEPLOY_REF")
   fi
   printf '%sWhat was done:%s\n' "$tty_bold" "$tty_reset"
   local step
@@ -481,7 +542,10 @@ print_summary() {
 main() {
   parse_args "$@"
   check_dependencies
+  resolve_target
   ensure_github_auth
+  # Ask every question up front, so the rest runs without waiting on you.
+  if [[ $MODE != check && $DEPLOY != no ]]; then choose_workflow; fi
   if [[ $SOURCE == mint ]]; then mint_deploy_token; else use_existing_token; fi
   if [[ $MODE == check ]]; then cleanup; print_summary; return 0; fi
   section "Writing GitHub Actions secrets on $REPO"
