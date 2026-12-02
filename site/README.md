@@ -22,6 +22,17 @@ Deploy from CI (preferred, once the `CLOUDFLARE_API_TOKEN` and
 workflow on `main`. It runs `pnpm check` and the story check, assembles, and
 uploads with the commit hash, so the live site always maps to a commit.
 
+To create or refresh those two secrets, run this from a clone on your own
+machine. It asks you to sign in to GitHub if needed, takes the Cloudflare token
+at a hidden prompt (or from Proton Pass with `--pass-vault` and `--pass-item`),
+finds the account that owns the `stele` Pages project, checks the token is
+active, sets both secrets, and offers to deploy. It never prints the token, and
+rerunning it is safe. `--check` verifies without setting anything.
+
+```sh
+zsh site/provision-deploy-secrets.zsh
+```
+
 Deploy by hand:
 
 ```bash
