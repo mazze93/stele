@@ -15,6 +15,16 @@
 /
   Content-Security-Policy-Report-Only: default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' https://cloudflareinsights.com; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
 
+# Hosted app CSP, ENFORCED. ADR 0004 amendment (2026-12-02), BYOK stopgap:
+# the app holds a pasted key for one call, so limit where the page can send
+# data. connect-src names the only two services the app calls (keep the
+# stele-core origin in step with VITE_STELE_CORE_URL in site/assemble.zsh) plus
+# the Cloudflare beacon. script-src and style-src are deliberately left open:
+# the single-file bundle inlines its code, the themes load Google Fonts CSS, and
+# Rocket Loader is still on for this hostname. Navigation is not covered by CSP.
+/app/*
+  Content-Security-Policy: connect-src 'self' https://api.anthropic.com https://stele-core.mazzewhiteley93.workers.dev https://cloudflareinsights.com; img-src 'self' data: blob:; font-src 'self' data: https://fonts.gstatic.com; media-src 'self' blob:; frame-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+
 # Font file names carry a content hash, so they never change in place.
 /fonts/*
   Cache-Control: public, max-age=31536000, immutable
