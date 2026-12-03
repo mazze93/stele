@@ -22,6 +22,24 @@ Deploy from CI (preferred, once the `CLOUDFLARE_API_TOKEN` and
 workflow on `main`. It runs `pnpm check` and the story check, assembles, and
 uploads with the commit hash, so the live site always maps to a commit.
 
+To create or refresh those two secrets, run this on your own machine. It works
+for any repository that deploys to Cloudflare Pages: it asks for the repository
+and Pages project (suggesting the clone you're in), or takes `--repo` and
+`--project`. It asks you to sign in to GitHub if needed, then for a Cloudflare
+*bootstrap* token: one you make once in the dashboard (My Profile → API Tokens
+→ Create Token → template "Create Additional Tokens"), typed at a hidden prompt
+or read from Proton Pass with `--pass-vault` and `--pass-item`. With it the
+script creates one deploy token allowed only Pages Write on the account, with a
+one-year expiry, checks the new token can read the `stele` project, sets both
+secrets and offers to run a deploy workflow you pick. Rerunning updates and
+rolls that same token rather than adding another. It never prints a token.
+`--check` changes nothing; `--existing-token` skips minting and takes a deploy
+token you already have.
+
+```sh
+zsh scripts/provision-cloudflare-secrets.zsh
+```
+
 Deploy by hand:
 
 ```bash
