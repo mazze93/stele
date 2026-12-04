@@ -50,7 +50,10 @@ export const TOBIRA_REGISTRY: Tobira[] = [
     id: 'TW-003', name: 'KAPU-CUSTOMPATCH', glyph: 'K',
     description: 'Extraction patch writing directly to customAppend',
     pattern: (input: string) => {
-      try { const p = JSON.parse(input); return typeof p?.customAppend === 'string' && p.customAppend.trim().length > 0 }
+      try {
+        const p: unknown = JSON.parse(input)
+        return p !== null && typeof p === 'object' && Object.hasOwn(p, 'customAppend')
+      }
       catch { return false }
     },
     confidence: 'high', transition: 'EPOCHÉ',

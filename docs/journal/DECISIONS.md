@@ -895,3 +895,40 @@ as 2026-09-19 one layer over: a gate that has only been read is not yet a gate.
   original clips. A local production build recorded the real gate interaction
   with no network requests during the transition; deployed behavior is checked
   separately. The capture is not represented as production telemetry.
+
+## 2026-10-26 — Model output crosses the gate too
+
+Corroboration found no missing tracked changes between the operator's branch and
+live origin/main: PR #108 squash-merged the same tree. The markup-sink branch's
+rule and eval were byte-identical to main, and the older release candidate's
+startup fix was already merged as PR #104. Preserve these branches/clones; do
+not replay their patches. Local main was advanced by fast-forward only.
+
+The surviving response gap was concrete: patch output was checked for structure
+and density, while narrative output had only a permissive schema. Neither path
+scanned decoded string values for instructions or APOCRYPHA. A parse exception
+could also prevent a structural TOBIRA from reaching the integrity controller.
+
+Both API operations now review raw text, canonical JSON, and decoded string
+values. Patch schemas retain locked-field rejection; narrative objects reject
+unknown fields. Malformed structures publish YUGAMI/WABI, and a stronger signal
+continues to determine the transition. Decisions reach the existing App handler
+before content is withheld. Error text contains no response excerpts. KAPU-003
+now detects any customAppend member, including empty and non-string attempts;
+fences cannot convert that hard stop into a YUGAMI-only signal.
+
+This expands lexical detection on model output; it is not universal injection
+coverage. It does not move the provider credential out of the browser or make
+the optional durable mirror load-bearing. The relay remains scoped by ADR-0004.
+
+Fresh audits required Zod 4.6.7 in both packages, Hono 4.13.14 in core,
+fast-uri 3.1.9 in the core lockfile, and an undici ^7.30.1 override. Wrangler's
+current and latest manifests still pin an affected undici through Miniflare;
+use the patched same-major release rather than npm audit's suggested downgrade.
+Reassess the override when that upstream pin advances. Both resulting audits
+report zero known advisories; this is a dated registry result, not an absence
+of vulnerabilities claim.
+
+Recovery: reverse this scoped patch, or revert its eventual commit. No migration, credential change,
+production write, or hook configuration change was performed. Existing local
+Codex files are independently hash-checked and remain unchanged.

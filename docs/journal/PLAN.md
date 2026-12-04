@@ -272,3 +272,17 @@ Visual homoglyph deception (Cyrillic `о` for ASCII `o`), model-level
 semantic paraphrase, and encoded/extracted payload differentials are
 separate classes with separate mitigations. NFKC folds some compatibility
 forms but is **not** a homoglyph defence and must not be described as one.
+
+## 2026-10-26 — ZANSHIN reconciliation
+
+- Corroborate branch/tree differences before integration; preserve operator-local
+  `.codex` and the independent release/research clones.
+- Compare historical security recommendations with current source and runnable
+  tests. Recover missing behavior rather than replaying already integrated commits.
+- Gate both model-response paths, including decoded strings and fenced objects;
+  preserve KAPU-003, boolean-only APOCRYPHA, and audit-before-withholding decisions.
+- Resolve current dependency advisories without a forced toolchain downgrade.
+- Validate app checks/build, core checks/Worker dry run, hook behavior with a stub,
+  public integrity examples, and the pinned adversary. Record residual boundaries.
+- Keep ADR-0004's relay decision pending operator direction. No deployment,
+  publication, database operation, or hook auto-approval is part of local validation.
