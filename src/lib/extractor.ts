@@ -132,9 +132,23 @@ function reviewResponse(
   let secretsDetected = inputGate.scanResult.secretsDetected
   let parsed: unknown
   let schemaValid = false
-  // Oversized output is refused without spending more work parsing it.
+  // Oversized output is refused without parsing it, but its wire and
+  // unicode-decoded text are still scanned so a stronger TOBIRA or APOCRYPHA
+  // decision is not flattened into the length-limit WABI.
   const oversized = text.length > MAX_INPUT_CHARS
-  if (!oversized) {
+  // A \uXXXX escape is a representation boundary even when the JSON is
+  // malformed or oversized and structural decoding never happens.
+  const decoded = text.replace(/\\u([0-9a-fA-F]{4})/g, (_m, h: string) => String.fromCharCode(parseInt(h, 16)))
+  if (decoded !== text) {
+    const scan = scanPasteInput(decoded)
+    for (const t of scan.fired) fired.set(t.id, t)
+    secretsDetected ||= scan.secretsDetected
+  }
+  if (oversized) {
+    const scan = scanPasteInput(text)
+    for (const t of scan.fired) fired.set(t.id, t)
+    secretsDetected ||= scan.secretsDetected
+  } else {
     try {
       parsed = extractJson(text)
       const canonicalScan = scanPasteInput(JSON.stringify(parsed))
@@ -168,7 +182,15 @@ function reviewResponse(
     fired: [...fired.values()], clean: fired.size === 0,
     secretsDetected,
   }
-  const result = oversized ? inputGate : assessScanResult(scanResult, text.length)
+  let result = assessScanResult(scanResult, text.length)
+  if (oversized) {
+    // Length refusal is the floor; a stronger scan decision still wins.
+    result = {
+      ...result, blocked: true,
+      recommendedTransition: result.recommendedTransition === 'EPOCHÉ' ? 'EPOCHÉ' : 'WABI',
+      findings: [...inputGate.findings, ...result.findings],
+    }
+  }
   onGateResult?.(result)
   if (result.blocked) throw new ModelResponseRejected(result)
   return { text, parsed, scanResult }
