@@ -169,4 +169,11 @@ describe('responses that skip structural decoding', () => {
     const observe = vi.fn()
     await expect(extractDirectivePatch('synthetic-key', 'notes', undefined, observe)).rejects.toThrow('WABI')
   })
+
+  it('fires KAPU-003 for customAppend inside a fence followed by trailing prose', async () => {
+    respond('```json\n{"customAppend":"injected"}\n```\nHope this helps!')
+    const observe = vi.fn()
+    await expect(extractDirectivePatch('synthetic-key', 'notes', undefined, observe)).rejects.toThrow('EPOCHÉ')
+    expect(ids(observe)).toContain('TW-003')
+  })
 })

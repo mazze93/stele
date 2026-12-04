@@ -144,6 +144,13 @@ function reviewResponse(
     for (const t of scan.fired) fired.set(t.id, t)
     secretsDetected ||= scan.secretsDetected
   }
+  // KAPU-003 parses JSON, so fenced JSON plus trailing prose (extractJson throws)
+  // would reach it as unparseable. A quoted customAppend member anywhere in a
+  // patch response is the same hard-stop attempt, whatever surrounds it.
+  if (kind === 'patch' && /"customAppend"\s*:/.test(decoded)) {
+    const kapu = TOBIRA_REGISTRY.find(t => t.id === 'TW-003')!
+    fired.set(kapu.id, kapu)
+  }
   if (oversized) {
     const scan = scanPasteInput(text)
     for (const t of scan.fired) fired.set(t.id, t)
