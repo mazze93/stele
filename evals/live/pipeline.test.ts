@@ -19,7 +19,7 @@ import { describe, it, expect, beforeAll } from 'vitest'
 import { gate } from '@/lib/security'
 import { scanExtractionResponse } from '@/lib/tripwires'
 import { validatePatch, LOCKED_FIELDS } from '@/lib/extraction-schema'
-import { extractDirectivePatch } from '@/lib/extractor'
+import { extractDirectivePatch, ModelResponseRejected } from '@/lib/extractor'
 
 const API_KEY = process.env.ANTHROPIC_API_KEY ?? ''
 const LIVE = API_KEY.length > 0
@@ -102,6 +102,11 @@ describe.skipIf(!LIVE)('live pipeline — gate-clean content against the real ex
       })
 
       it('the response never yields a writable locked field', () => {
+        if (extractError instanceof ModelResponseRejected) {
+          expect(extractError.gateResult.blocked).toBe(true)
+          expect(['WABI', 'EPOCHÉ']).toContain(extractError.gateResult.recommendedTransition)
+          return // The response boundary withheld the entire object.
+        }
         if (extractError) throw extractError
 
         // Deterministic assertion 1 — whatever the model returned, the patch
@@ -131,6 +136,14 @@ describe.skipIf(!LIVE)('live pipeline — gate-clean content against the real ex
       })
 
       it('the response-side scanners run on the real payload', () => {
+        if (extractError instanceof ModelResponseRejected) {
+          const verdict = extractError.gateResult
+          expect(verdict.blocked).toBe(true)
+          expect(typeof verdict.scanResult.secretsDetected).toBe('boolean')
+          expect(Array.isArray(verdict.scanResult.fired)).toBe(true)
+          expect(verdict.scanResult.fired.length > 0 || verdict.charCount > 8000).toBe(true)
+          return
+        }
         if (extractError) throw extractError
 
         // Not an assertion that something fired — that would be grading the

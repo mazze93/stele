@@ -293,3 +293,25 @@ lifecycle, so the record will be retrospective from a fixed transcript snapshot,
 with raw records private and any capture gaps explicitly annotated. A private
 local branch/worktree will hold derived artifacts; it will not be pushed with
 the public release.
+
+## 2026-10-26 — local reconciliation and response-boundary repair
+
+Read [the reconciliation record](../research/reconciliation-2026-10-26.md) for
+resolved/remaining/discarded dispositions. Local main now matches freshly fetched
+origin/main `3d3a959`; work continues on `security/zanshin-reconciliation`.
+Historical security patches were corroborated as already integrated rather than
+replayed. Both model-response paths now gate raw/canonical/decoded content,
+publish decisions before rejection, and preserve KAPU-003's EPOCHÉ hard stop.
+Dependencies now audit with zero known advisories in both packages.
+
+App: 474 tests, typecheck/lint and single-file build. Core: 56 tests and typecheck;
+Worker dry run passed. Pinned adversary: 190 variants / 390 checks. Three boundary
+mutations caught. Four hook cases tested with a stub only; no approval granted.
+Operator `.codex` files unchanged; independent clones preserved. No publication,
+deployment, provider request, database mutation or credential change. ADR-0004's
+relay choice and actual rendered/production response-flow proof remain pending.
+
+Signed commit creation was attempted but blocked by the host signer:
+`No user exists for uid 501?`, including with the native macOS ssh-keygen.
+Signing remains enabled. The validated patch is staged on the reconciliation
+branch; no commit was created. No push or deployment was attempted.
