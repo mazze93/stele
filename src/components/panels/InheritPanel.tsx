@@ -10,6 +10,7 @@ import { INTEGRITY_STATES } from '@/lib/integrity'
 import { gate } from '@/lib/security'
 import type { GateResult } from '@/lib/security'
 import { extractDirectivePatch } from '@/lib/extractor'
+import { KeyEntry } from './KeyEntry'
 import type { ExtractorResult } from '@/lib/extractor'
 import type { DirectiveStatePatch, ValidationResult } from '@/lib/extraction-schema'
 import type { AuditAction, AuditEntry } from '@/lib/audit'
@@ -46,42 +47,11 @@ export function InheritPanel({
   const [validation,     setValidation]     = useState<ValidationResult | null>(null)
   const [pendingPatch,   setPendingPatch]   = useState<DirectiveStatePatch | null>(null)
   const [selectedFields, setSelectedFields] = useState<Set<string>>(new Set())
-  const [keyInput,       setKeyInput]       = useState('')
 
   const integrity  = INTEGRITY_STATES[integrityState]
   const canExtract = integrity.allowsExtraction && integrity.allowsApiCalls
   const hasKey     = apiKey.trim().length > 0
-
-  // API key gate
-  if (!hasKey) {
-    return (
-      <div style={{ display:'flex', flexDirection:'column', gap:'20px' }}>
-        <div style={{ padding:'16px', background:'var(--surface)', border:'1px solid var(--border-color)', borderRadius:'4px' }}>
-          <p style={sHead}>API KEY REQUIRED</p>
-          <p style={{ ...hint, marginTop:'8px', marginBottom:'16px' }}>
-            Key is held in session memory only and cleared on reset. Never logged. Never persisted.
-          </p>
-          <div style={{ display:'flex', gap:'8px' }}>
-            <input
-              type="password"
-              value={keyInput}
-              onChange={e => setKeyInput(e.target.value)}
-              onKeyDown={e => { if (e.key === 'Enter' && keyInput.trim()) onSetApiKey(keyInput.trim()) }}
-              placeholder="sk-ant-..."
-              autoComplete="off"
-              spellCheck={false}
-              style={{ flex:1, background:'var(--cipher)', border:'1px solid var(--border-color)', borderRadius:'3px', color:'var(--vellum)', fontFamily:'var(--mono-font)', fontSize:'11px', padding:'8px 10px' }}
-            />
-            <button onClick={() => { if (keyInput.trim()) onSetApiKey(keyInput.trim()) }}
-              disabled={!keyInput.trim()}
-              style={{ padding:'8px 16px', background:'transparent', border:'1px solid var(--teal)', borderRadius:'3px', cursor:'pointer', fontFamily:'var(--mono-font)', fontSize:'11px', color:'var(--teal)', touchAction:'manipulation', opacity:keyInput.trim() ? 1 : 0.4 }}>
-              Confirm
-            </button>
-          </div>
-        </div>
-      </div>
-    )
-  }
+  const canSubmit = input.trim().length > 0 && hasKey
 
   // EPOCHÉ — defensive lockout (App-level lockout takes precedence; this guards in-flight renders)
   if (integrityState === 'EPOCHÉ') {
@@ -111,7 +81,11 @@ export function InheritPanel({
   }
 
   async function handleSubmit() {
-    if (!input.trim()) return
+    if (!input.trim() || !hasKey) return
+    // ADR 0004 stopgap: take the key for this one attempt and clear it now, so it
+    // is not held past this call whether the gate blocks, the call fails or it succeeds.
+    const key = apiKey
+    onSetApiKey('')
     setStatus('gating')
     setGateResult(null)
     setValidation(null)
@@ -130,7 +104,7 @@ export function InheritPanel({
     setStatus('extracting')
     let extractResult: ExtractorResult
     try {
-      extractResult = await extractDirectivePatch(apiKey, input)
+      extractResult = await extractDirectivePatch(key, input)
     } catch (err) {
       setStatus('error')
       setErrorMsg(err instanceof Error ? err.message : 'Extraction failed')
@@ -355,11 +329,14 @@ export function InheritPanel({
         </div>
       )}
 
+      {/* BYOK stopgap: a key is entered per call, right where the call is made */}
+      {!hasKey && <KeyEntry onSetApiKey={onSetApiKey} />}
+
       {/* Submit button */}
       {(status === 'idle' || status === 'blocked' || status === 'error') && (
         <button onClick={handleSubmit}
-          disabled={!input.trim()}
-          style={{ padding:'10px', background:'transparent', border:`1px solid ${input.trim() ? 'var(--teal-bright)' : 'var(--border-color)'}`, borderRadius:'3px', cursor: input.trim() ? 'pointer' : 'default', fontFamily:'var(--mono-font)', fontSize:'11px', color:input.trim() ? 'var(--teal-bright)' : 'var(--vellum-faint)', letterSpacing:'0.08em', touchAction:'manipulation', opacity:input.trim() ? 1 : 0.5 }}>
+          disabled={!canSubmit}
+          style={{ padding:'10px', background:'transparent', border:`1px solid ${canSubmit ? 'var(--teal-bright)' : 'var(--border-color)'}`, borderRadius:'3px', cursor: canSubmit ? 'pointer' : 'default', fontFamily:'var(--mono-font)', fontSize:'11px', color:canSubmit ? 'var(--teal-bright)' : 'var(--vellum-faint)', letterSpacing:'0.08em', touchAction:'manipulation', opacity:canSubmit ? 1 : 0.5 }}>
           Gate + Extract
         </button>
       )}
