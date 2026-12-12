@@ -205,19 +205,17 @@ export default function App() {
       </header>
 
       <div style={{ flex:1, display:'flex', overflow:'hidden' }}>
-        {isMobile ? (
-          <div style={{ flex:1, overflow:'hidden' }}>
-            {mobileTab==='config' && <div style={{ height:'100%', overflowY:'auto' }}><MobileConfig state={state} onChange={handleMobileConfigChange} onApplyPreset={applyPreset} /></div>}
-            {mobileTab==='levers' && <div style={{ height:'100%', display:'flex', flexDirection:'column', overflow:'hidden' }}><LeverPanel state={state} onChange={setState} auditTrail={auditTrail} integrityState={state.integrityState as IntegrityState} apiKey={apiKey} onSetApiKey={setApiKey} onGateResult={handleGateResult} onApplyPatch={handleApplyPatch} onApplyNarrative={handleApplyNarrative} onAuditEntry={handleAuditEntry} /></div>}
-            {mobileTab==='output' && <div style={{ height:'100%', display:'flex', flexDirection:'column', overflow:'hidden' }}><OutputPanel state={state} fullWidth /></div>}
-          </div>
-        ) : (
-          <>
-            <LeftRail state={state} onChange={setState} onApplyPreset={applyPreset} />
-            <LeverPanel state={state} onChange={setState} auditTrail={auditTrail} integrityState={state.integrityState as IntegrityState} apiKey={apiKey} onSetApiKey={setApiKey} onGateResult={handleGateResult} onApplyPatch={handleApplyPatch} onApplyNarrative={handleApplyNarrative} onAuditEntry={handleAuditEntry} />
-            <OutputPanel state={state} />
-          </>
-        )}
+        {!isMobile && <LeftRail key="rail" state={state} onChange={setState} onApplyPreset={applyPreset} />}
+        {isMobile && <div key="config" hidden={mobileTab !== 'config'} style={{ flex:1, minWidth:0, minHeight:0, overflowY:'auto' }}>
+          <MobileConfig state={state} onChange={handleMobileConfigChange} onApplyPreset={applyPreset} />
+        </div>}
+        {/* Keep these keyed views mounted: navigation must not discard tab state or drafts. */}
+        <div key="levers" hidden={isMobile && mobileTab !== 'levers'} style={{ flex:1, minWidth:0, minHeight:0, display:isMobile && mobileTab !== 'levers'?'none':'flex', overflow:'hidden' }}>
+          <LeverPanel visible={!isMobile || mobileTab === 'levers'} state={state} onChange={setState} auditTrail={auditTrail} integrityState={state.integrityState as IntegrityState} apiKey={apiKey} onSetApiKey={setApiKey} onGateResult={handleGateResult} onApplyPatch={handleApplyPatch} onApplyNarrative={handleApplyNarrative} onAuditEntry={handleAuditEntry} />
+        </div>
+        <div key="output" hidden={isMobile && mobileTab !== 'output'} style={{ flex:isMobile?1:undefined, minWidth:0, minHeight:0, display:isMobile && mobileTab !== 'output'?'none':'flex', overflow:'hidden' }}>
+          <OutputPanel state={state} fullWidth={isMobile} />
+        </div>
       </div>
 
       {isMobile && (

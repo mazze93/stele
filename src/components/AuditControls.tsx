@@ -1,10 +1,11 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { verifyChain, type AuditTrail } from '@/lib/audit'
 import type { IntegrityState } from '@/lib/integrity'
 import { downloadText } from '@/lib/download'
 
 type Check = { trail: AuditTrail; verdict: 'ZANSHIN' | 'KIRI' | 'WABI' }
 export function AuditControls({ trail, integrityState }: { trail: AuditTrail; integrityState: IntegrityState }) {
+  const headingId = useId()
   const [check, setCheck] = useState<Check | null>(null)
   const [checking, setChecking] = useState(false)
   async function verify() {
@@ -15,9 +16,9 @@ export function AuditControls({ trail, integrityState }: { trail: AuditTrail; in
     finally { setChecking(false) }
   }
   const current = check?.trail === trail
-  return <section className="workspace-card" aria-labelledby="audit-controls-heading">
+  return <section className="workspace-card" aria-labelledby={headingId}>
     <div className="workspace-card-heading">
-      <h3 id="audit-controls-heading">Local audit evidence</h3>
+      <h3 id={headingId}>Local audit evidence</h3>
       <span className="workspace-tag">{trail.entries.length} entries</span>
     </div>
     <p>The SHA-256 chain records event metadata. Verify its internal consistency or export a snapshot before closing this tab.</p>
