@@ -117,10 +117,10 @@ not a convention. Violating it opens an attack surface before the gate exists.
 
 ---
 
-## CURRENT STATE — v1.2.0, Groups 1–5 complete + response gates wired
+## CURRENT STATE — v1.4.0, Groups 1–5 complete + response gates wired
 
-The build groups were completed for v1.0.0; the current release is v1.2.0
-(`package.json`, tag `v1.2.0`). `src/lib/version.ts` receives the package version
+The build groups were completed for v1.0.0; the current release is v1.4.0
+(`package.json`, tag `v1.4.0`). `src/lib/version.ts` receives the package version
 through Vite rather than maintaining a second literal. `bundle.html` remains
 the primary deliverable — a single self-contained file dropped into a Claude session.
 
@@ -151,7 +151,7 @@ Grown since the v1.0.0 build groups (all post-date the sequencing above):
 **Fully wired:**
 - `integrity.ts` — `enforcement.ts` calls `escalate()`; `App.handleGateResult` latches the decision before queued audit writes
 - `tripwires.ts` — `scanPasteInput()` called from `security.gate()`; both panels gate input before API calls, and `extractor.ts` gates model responses
-- `audit.ts` — writes serialize through `auditQueueRef`; completed trails publish to React state and the optional durable mirror, with a superseded-session guard
+- `audit.ts` — writes serialize through `auditQueueRef`; completed trails publish to React state and the optional durable mirror, with a superseded-session guard; its chain encoding is held byte-identical to `stele-core/src/chain.ts` by the shared vectors in `test-vectors/chain-v2.json`
 - `compiler.ts` — `integrityBlock()` emits ZANSHIN/UNHEIMLICH/WABI/EPOCHÉ language; EPOCHÉ replaces all other sections; compile-time warning on openQuestions that aren't genuine questions
 - `App.tsx` — EPOCHÉ lockout is a full UI replacement (glyph, fired TOBIRA list, reset-only path); the visible audit count derives from the published trail
 - `InheritPanel.tsx` — paste zone, gate-then-extract, per-field confirm, EPOCHÉ/WABI branches distinct; model-response decisions reach `onGateResult` before rejected content can reach review
