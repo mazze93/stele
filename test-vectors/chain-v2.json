@@ -1,0 +1,140 @@
+{
+  "chainVersion": "v2",
+  "about": "Shared test vectors for the STELE v2 audit-chain preimage. Checked by src/lib/__tests__/chain-vectors.test.ts (browser encoder) and stele-core/test/chain-vectors.test.ts (server encoder). The two chains never exchange hashes, but they share one encoding; these vectors are what holds them to it. Expected values were produced by an independent encoder, not by either implementation. Field lengths are UTF-16 code units (JS String.length); sha256 is over the UTF-8 bytes of preimage. Changing the encoding means changing CHAIN_VERSION, both encoders, and this file in one commit.",
+  "vectors": [
+    {
+      "name": "secretsDetected absent encodes as false",
+      "prevHash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "sessionId": "SESSION-VECTORS",
+      "timestamp": "2026-12-19T00:00:00.000Z",
+      "event": {
+        "action": "session-start"
+      },
+      "preimage": "v264:000000000000000000000000000000000000000000000000000000000000000013:session-start0:0:0:0:5:false0:0:15:SESSION-VECTORS24:2026-12-19T00:00:00.000Z",
+      "sha256": "4f8d78a9b20e3d278472cd0560e5dfd9cb02badc73cb0150c00be663fcf2c207"
+    },
+    {
+      "name": "secretsDetected explicit false matches absent",
+      "prevHash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "sessionId": "SESSION-VECTORS",
+      "timestamp": "2026-12-19T00:00:00.000Z",
+      "event": {
+        "action": "session-start",
+        "secretsDetected": false
+      },
+      "preimage": "v264:000000000000000000000000000000000000000000000000000000000000000013:session-start0:0:0:0:5:false0:0:15:SESSION-VECTORS24:2026-12-19T00:00:00.000Z",
+      "sha256": "4f8d78a9b20e3d278472cd0560e5dfd9cb02badc73cb0150c00be663fcf2c207"
+    },
+    {
+      "name": "secretsDetected true",
+      "prevHash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "sessionId": "SESSION-VECTORS",
+      "timestamp": "2026-12-19T00:00:00.000Z",
+      "event": {
+        "action": "tobira-fired",
+        "tobiraId": "TW-007",
+        "tobiraCode": "APOCRYPHA-001",
+        "secretsDetected": true
+      },
+      "preimage": "v264:000000000000000000000000000000000000000000000000000000000000000012:tobira-fired6:TW-00713:APOCRYPHA-0010:0:4:true0:0:15:SESSION-VECTORS24:2026-12-19T00:00:00.000Z",
+      "sha256": "7c9bbfe1b87180b377b31fa19eaeb4032b858582ec98c0366fda4f4e66a6e20c"
+    },
+    {
+      "name": "pipe inside tobiraId does not shift a field boundary",
+      "prevHash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "sessionId": "SESSION-VECTORS",
+      "timestamp": "2026-12-19T00:00:00.000Z",
+      "event": {
+        "action": "tobira-fired",
+        "tobiraId": "KAPU|001",
+        "tobiraCode": ""
+      },
+      "preimage": "v264:000000000000000000000000000000000000000000000000000000000000000012:tobira-fired8:KAPU|0010:0:0:5:false0:0:15:SESSION-VECTORS24:2026-12-19T00:00:00.000Z",
+      "sha256": "c0f3406b348008026a4441805d5a7d76bf5524d5304555fb10e4f170b7ee6a98"
+    },
+    {
+      "name": "same characters split across the boundary differently",
+      "prevHash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "sessionId": "SESSION-VECTORS",
+      "timestamp": "2026-12-19T00:00:00.000Z",
+      "event": {
+        "action": "tobira-fired",
+        "tobiraId": "KAPU",
+        "tobiraCode": "|001"
+      },
+      "preimage": "v264:000000000000000000000000000000000000000000000000000000000000000012:tobira-fired4:KAPU4:|0010:0:5:false0:0:15:SESSION-VECTORS24:2026-12-19T00:00:00.000Z",
+      "sha256": "340770220afa7d64cac450b273eb9367722d818c9b67b4b1d659e9383358605f"
+    },
+    {
+      "name": "length-prefix lookalike inside a value",
+      "prevHash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "sessionId": "SESSION-VECTORS",
+      "timestamp": "2026-12-19T00:00:00.000Z",
+      "event": {
+        "action": "tobira-fired",
+        "tobiraId": "3:abc",
+        "tobiraCode": "0:"
+      },
+      "preimage": "v264:000000000000000000000000000000000000000000000000000000000000000012:tobira-fired5:3:abc2:0:0:0:5:false0:0:15:SESSION-VECTORS24:2026-12-19T00:00:00.000Z",
+      "sha256": "e2fc798d2ae1146fcfd861fcdcb9e287577c8351bccbc9b24cc6b9715095e3f8"
+    },
+    {
+      "name": "comma inside one list element",
+      "prevHash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "sessionId": "SESSION-VECTORS",
+      "timestamp": "2026-12-19T00:00:00.000Z",
+      "event": {
+        "action": "kohaku-extraction",
+        "fieldsExtracted": [
+          "identity,philosophy"
+        ]
+      },
+      "preimage": "v264:000000000000000000000000000000000000000000000000000000000000000017:kohaku-extraction0:0:0:0:5:false22:19:identity,philosophy0:15:SESSION-VECTORS24:2026-12-19T00:00:00.000Z",
+      "sha256": "4d1574da6f833d3fba5ebec45e3f94d9ea03afce37959e3f96817ed7fe18ff9c"
+    },
+    {
+      "name": "two list elements",
+      "prevHash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "sessionId": "SESSION-VECTORS",
+      "timestamp": "2026-12-19T00:00:00.000Z",
+      "event": {
+        "action": "kohaku-extraction",
+        "fieldsExtracted": [
+          "identity",
+          "philosophy"
+        ]
+      },
+      "preimage": "v264:000000000000000000000000000000000000000000000000000000000000000017:kohaku-extraction0:0:0:0:5:false23:8:identity10:philosophy0:15:SESSION-VECTORS24:2026-12-19T00:00:00.000Z",
+      "sha256": "437a9984f035438fe50078920c448863ba09d195c9a50c0fba0590e9c4d609ee"
+    },
+    {
+      "name": "non-ASCII state and astral-plane code (UTF-16 surrogate pair)",
+      "prevHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "sessionId": "SESSION-VECTORS",
+      "timestamp": "2026-12-19T00:00:00.000Z",
+      "event": {
+        "action": "utsuroi-transition",
+        "fromState": "WABI",
+        "toState": "EPOCHÉ",
+        "tobiraCode": "扉🚪"
+      },
+      "preimage": "v264:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa18:utsuroi-transition0:3:扉🚪4:WABI6:EPOCHÉ5:false0:0:15:SESSION-VECTORS24:2026-12-19T00:00:00.000Z",
+      "sha256": "22f7f227ead2d833e2d1f628903d0fcc560ce00118b029e222d53c0408b25856"
+    },
+    {
+      "name": "rejected fields with empty string element",
+      "prevHash": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "sessionId": "SESSION-VECTORS",
+      "timestamp": "2026-12-19T00:00:00.000Z",
+      "event": {
+        "action": "kiri-rejected",
+        "fieldsRejected": [
+          "",
+          "customAppend"
+        ]
+      },
+      "preimage": "v264:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff13:kiri-rejected0:0:0:0:5:false0:17:0:12:customAppend15:SESSION-VECTORS24:2026-12-19T00:00:00.000Z",
+      "sha256": "a1c33eb6fff4a5f36b8a1a2326fb76cd4ff7c250dc77666829c6b75039cc13cf"
+    }
+  ]
+}

@@ -44,8 +44,10 @@ async function sha256(input: string): Promise<string> {
   return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('')
 }
 
-// Part of the preimage — see stele-core/src/chain.ts. Must move in lockstep
-// with the server encoder; the two chains are independent but share a shape.
+// Part of the preimage — see stele-core/src/chain.ts. The two chains never
+// exchange hashes, but they share this encoding byte for byte; the vectors in
+// test-vectors/chain-v2.json are checked against both encoders and fail CI if
+// either one drifts.
 const CHAIN_VERSION = 'v2'
 
 // Length-prefixed rather than joined on '|'. Pasted content reaches these
@@ -60,7 +62,9 @@ function list(xs: string[] | undefined): string {
   return field((xs ?? []).map(field).join(''))
 }
 
-function chainInput(prevHash: string, action: AuditAction, extras: AuditExtras, sessionId: string, ts: string): string {
+// Exported for test-vectors/chain-v2.json, which holds this encoder and
+// stele-core/src/chain.ts to one byte-identical encoding.
+export function chainInput(prevHash: string, action: AuditAction, extras: AuditExtras, sessionId: string, ts: string): string {
   return CHAIN_VERSION
     + field(prevHash)
     + field(action)
@@ -68,7 +72,9 @@ function chainInput(prevHash: string, action: AuditAction, extras: AuditExtras, 
     + field(extras.tobiraCode ?? '')
     + field(extras.fromState ?? '')
     + field(extras.toState ?? '')
-    + field(String(extras.secretsDetected ?? ''))
+    // Absent encodes as false, as in stele-core. It used to encode as '' here,
+    // so the two encoders disagreed on every entry without a scan result.
+    + field(String(extras.secretsDetected ?? false))
     + list(extras.fieldsExtracted)
     + list(extras.fieldsRejected)
     + field(sessionId)

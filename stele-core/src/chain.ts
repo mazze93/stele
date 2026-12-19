@@ -47,9 +47,10 @@ function list(xs: string[] | undefined): string {
   return field(inner);
 }
 
-// Field order mirrors src/lib/audit.ts chainInput(). Changing the order, the
-// encoding, or CHAIN_VERSION invalidates every stored chain — the two encoders
-// must be changed together, in the same commit.
+// Byte-identical to src/lib/audit.ts chainInput(), held there by the shared
+// vectors in test-vectors/chain-v2.json (checked by both test suites). Changing
+// the order, the encoding, or CHAIN_VERSION invalidates every stored chain —
+// change both encoders and the vectors together, in the same commit.
 export function chainInput(
   prevHash: string,
   e: ChainableEvent,
