@@ -234,6 +234,25 @@ The developer edits one sentence. Applies. The next compiled egregore carries bo
 
 ---
 
+## Review a Session HUD decision
+
+Choose **HUD → Load HUD snapshot** to open a local JSON export. Version 1 shows
+metadata only. Version 2 shows the current wording, up to four earlier decisions
+on its active chain, and any draft the reviewer included. Compare the digest in
+Session HUD before relying on this snapshot.
+
+Edit **Replacement wording**. You can select a field from an active project or
+write a separate **Local project note**. Choose **Download draft** and import
+the JSON in Session HUD. In the embedded companion, **Return draft to HUD**
+does this directly. Downloaded files contain plain text. Keep them private.
+**Clear snapshot** clears the panel, leaving any saved files in place.
+
+Stele checks the prose with its input gate. WABI suspends proposals and
+EPOCHÉ locks the session. The snapshot never feeds the compiler. Session HUD
+checks the current decision before offering the draft for review. Only the
+replacement can become an unratified proposal. Human ratification is a
+separate action in Session HUD.
+
 ## Architecture
 
 STELE occupies the **harness layer** of Anthropic's four-layer security model — between application code and the model. The model is a pluggable detail. The harness is where trust, governance, and intent live.

@@ -1,3 +1,4 @@
+import { HudReview } from "@/components/panels/HudReview"
 import { useState, useEffect, useRef } from 'react'
 import type { DirectiveState } from '@/lib/types'
 import type { IntegrityState } from '@/lib/integrity'
@@ -190,6 +191,7 @@ export default function App() {
         <span style={{ fontFamily:'var(--heading-font)', fontSize:'15px', fontWeight:500, letterSpacing:'0.06em', color:'var(--vellum)', whiteSpace:'nowrap' }}>STELE</span>
         {!isMobile && <span style={{ fontFamily:'var(--mono-font)', fontSize:'9px', color:'var(--vellum-faint)', letterSpacing:'0.08em' }}>egregore compiler · v{STELE_VERSION}</span>}
         <div style={{ flex:1 }} />
+        <HudReview key={state.sessionId} state={state} onGateResult={handleGateResult} />
         {/* Integrity strip — always visible */}
         <div style={{ display:'flex', alignItems:'center', gap:'8px', padding:'4px 10px', border:`1px solid ${integrity.color}`, borderRadius:'3px', background:integrity.colorDim }}>
           <span style={{ fontFamily:'serif', fontSize:'14px', color:integrity.color }}>{integrity.glyph}</span>
