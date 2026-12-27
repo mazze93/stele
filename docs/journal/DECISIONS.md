@@ -932,3 +932,11 @@ of vulnerabilities claim.
 Recovery: reverse this scoped patch, or revert its eventual commit. No migration, credential change,
 production write, or hook configuration change was performed. Existing local
 Codex files are independently hash-checked and remain unchanged.
+
+## 2026-12-25 · Keep Session HUD corrections advisory
+
+The HUD panel accepts bounded metadata (v1) or narrative snapshots (v2).
+It returns only wording and an optional local note bound to the log, root,
+target, epoch and digest. Files and the native bridge use the same draft
+format. The recipient must check the live decision. The panel has no ledger
+client, authority controls or compiler write path. Reset clears the panel.

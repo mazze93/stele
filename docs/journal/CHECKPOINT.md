@@ -315,3 +315,11 @@ Signed commit creation was attempted but blocked by the host signer:
 `No user exists for uid 501?`, including with the native macOS ssh-keygen.
 Signing remains enabled. The validated patch is staged on the reconciliation
 branch; no commit was created. No push or deployment was attempted.
+
+## 2026-12-25 · Local HUD review
+
+Added narrative review and draft return through files and the embedded
+companion. Local type check, lint, 207 tests and production build passed.
+The packaged panel returned a draft and separate note through WebKit.
+Synthetic cases cover invalid history, withheld edits and integrity states.
+Public deployment is separate.
