@@ -17,7 +17,7 @@
   "devDependencies": {
     "@types/node": "^25.9.2",
     "@types/pg": "^8.20.0",
-    "prisma": "^7.9.1",
+    "prisma": "^8.0.1",
     "tsx": "^4.22.4",
     "typescript": "^6.0.3",
     "wrangler": "^4.162.0"
@@ -28,7 +28,7 @@
     "@prisma/adapter-pg": "^7.8.0",
     "@prisma/client": "^7.8.0",
     "dotenv": "^17.4.2",
-    "hono": "^4.13.18",
+    "hono": "^4.13.28",
     "pg": "^8.21.0",
     "zod": "^4.6.7"
   },
