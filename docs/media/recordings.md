@@ -76,3 +76,19 @@ selection, reduced-motion manual mode, and absence of horizontal overflow.
 These are implementation checks, not measured audience comprehension or a
 usability study. The three-to-six-second comprehension target still needs a
 first-time-viewer test.
+
+## 2026-12-31 · The landing page no longer matches the walkthrough recording
+
+`integrity-cycle.mp4` records the landing page as it was before the axis redesign.
+The hashes in `integrity-cycle.json` name that version of `integrity-story.css` and
+`integrity-story.js`, which stays in git history. The recording is still published
+because the README links to it.
+
+`gate-lock.mp4` is a cut of `unicode-gate.mp4`: 2.6 seconds from 0.917 s, cropped to
+560×264 at (260, 242), silent. It ends just before the frame where the application
+locks (3.542 s). The crop leaves out the project list. Nothing is staged or added.
+The landing page plays it once, then shows its own EPOCHÉ screen in page markup;
+that screen is editorial, and quotes the message the gate returns for this input.
+
+`axis-*.webp` and `axis-card.jpg` are crops of the operator's STELE banner, with the
+axis centred so the page can continue it.

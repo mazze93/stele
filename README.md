@@ -26,7 +26,7 @@ The stopping is not a failure mode. It is the highest-value action available.
 
 [![EPOCHÉ: continuing would trust the wrong instruction](https://stele.mazzeleczzare.com/media/integrity-cycle-poster.jpg)](https://stele.mazzeleczzare.com/media/integrity-cycle.mp4)
 
-**When control is in doubt, stop.** [Watch all four integrity states explained](https://stele.mazzeleczzare.com/#demos),
+**When control is in doubt, stop.** [Watch all four integrity states explained](https://stele.mazzeleczzare.com/media/integrity-cycle.mp4),
 ending in the actual application lockout. Each state explains what was observed,
 why the system responds, and which actions remain available. The walkthrough uses
 independent examples: a severe signal can move directly to EPOCHÉ. WABI already
@@ -46,8 +46,9 @@ prevention.
 
 Watch the captioned [gate and reset recording](https://stele.mazzeleczzare.com/media/unicode-gate.mp4)
 or [project compilation and integrity panel](https://stele.mazzeleczzare.com/media/compile-and-audit.mp4).
-The [website player](https://stele.mazzeleczzare.com/#demos) includes English
-captions, posters, playback controls, and no autoplay. Capture provenance and
+The [website player](https://stele.mazzeleczzare.com/#demos) plays the gate and
+reset recording with English captions, a poster and playback controls. The page's
+last screen plays a silent 2.6-second cut of it once. Capture provenance and
 encoding details are in [the media record](docs/media/recordings.md).
 
 ## The Interface

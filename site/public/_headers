@@ -35,3 +35,7 @@
 
 /integrity-story.*
   Cache-Control: public, max-age=3600, stale-while-revalidate=86400
+
+# Built from site/src by assemble.zsh; fetched near the end of the page.
+/epoche-finale.js
+  Cache-Control: public, max-age=3600, stale-while-revalidate=86400
