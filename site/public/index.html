@@ -71,8 +71,8 @@
    Red appears once, for EPOCHÉ. */
 :root {
   --ink: #070b14; --ink-raised: #121826; --rule: #4a505e; --outline: #7d8391;
-  --bone: #ece6d8; --bone-soft: #c3c5cc; --bone-faint: #a4a8b3; --axis: #f1ede3;
-  --amber: #e6c48a; --coral: #ff8f80; --epoche: #93201a;
+  --bone: #ece6d8; --bone-soft: #c3c5cc; --bone-faint: #a4a8b3; --axis: #f1ede3; --bone-lit: #fff;
+  --amber: #e6c48a; --amber-lit: #f4d6a0; --amber-deep: #d6b27a; --coral: #ff8f80; --epoche: #93201a;
   --serif: 'EB Garamond', 'Garamond Fallback', Georgia, serif;
   --sans: 'Hanken Grotesk', 'Hanken Fallback', system-ui, sans-serif;
   --mono: 'IBM Plex Mono', ui-monospace, Menlo, monospace;
@@ -91,7 +91,7 @@ h1, .closing-title { font-size: var(--display); line-height: 1; letter-spacing: 
 h2 { font-size: var(--title); line-height: 1.08; letter-spacing: -.01em; text-wrap: balance; }
 p { text-wrap: pretty; }
 a { color: var(--bone); text-underline-offset: 5px; }
-a:hover { color: #fff; }
+a:hover { color: var(--bone-lit); }
 :focus-visible { outline: 2px solid var(--bone); outline-offset: 4px; }
 main:focus { outline: none; }
 .soft { color: var(--bone-soft); }
@@ -100,7 +100,7 @@ main:focus { outline: none; }
 .skip:focus { top: 12px; color: var(--ink); }
 .btn { display: inline-flex; align-items: center; min-height: 52px; padding: 0 28px; border: 1px solid var(--outline); text-decoration: none; }
 .btn-primary { background: var(--bone); border-color: var(--bone); color: var(--ink); font-weight: 600; }
-.btn-primary:hover { background: #fff; color: var(--ink); }
+.btn-primary:hover { background: var(--bone-lit); color: var(--ink); }
 .btn-ghost:hover { border-color: var(--bone); }
 .actions { display: flex; flex-wrap: wrap; gap: 16px; }
 
@@ -115,7 +115,7 @@ main:focus { outline: none; }
 /* ---- Banner ---- */
 .banner { position: relative; }
 .banner img { display: block; width: 100%; height: auto; aspect-ratio: 3190 / 1280; min-height: 400px; max-height: 720px; object-fit: cover; }
-.banner::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to bottom, rgb(7 11 20 / .72), transparent 96px, transparent 62%, var(--ink)); }
+.banner::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to bottom, color-mix(in srgb, var(--ink) 72%, transparent), transparent 96px, transparent 62%, var(--ink)); }
 .banner::before { content: ""; position: absolute; z-index: 1; left: 50%; bottom: 0; width: 3px; height: 42%; margin-left: -1.5px; background: var(--axis); }
 .banner nav { position: absolute; z-index: 1; inset: 0 0 auto; max-width: 1296px; margin-inline: auto; padding: 16px var(--side); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 16px; font-size: var(--small); }
 .banner nav div { display: flex; flex-wrap: wrap; gap: 0 22px; }
@@ -251,7 +251,7 @@ Lexicon integrity enforced.
   <div class="stage">
     <div class="field" aria-hidden="true">
       <svg viewBox="0 0 1440 600" preserveAspectRatio="xMidYMid slice">
-        <defs><radialGradient id="lodestone"><stop offset="0" stop-color="#f4d6a0" stop-opacity=".8"/><stop offset=".42" stop-color="#d6b27a" stop-opacity=".32"/><stop offset="1" stop-color="#e6c48a" stop-opacity="0"/></radialGradient></defs>
+        <defs><radialGradient id="lodestone"><stop offset="0"/><stop offset=".42"/><stop offset="1"/></radialGradient></defs>
         <ellipse data-glow cx="1238" cy="300" rx="390" ry="280" fill="url(#lodestone)"/>
           <path d="M720.0 110.0C868.2 110.0 1112.5 296.2 898.0 300.0C1112.5 303.8 868.2 490.0 720.0 490.0C615.1 490.0 530.0 404.9 530.0 300.0C530.0 195.1 615.1 110.0 720.0 110.0" data-rest="M720.0 110.0C824.9 110.0 910.0 195.1 910.0 300.0C910.0 404.9 824.9 490.0 720.0 490.0C615.1 490.0 530.0 404.9 530.0 300.0C530.0 195.1 615.1 110.0 720.0 110.0"/>
           <path d="M720.0 88.0C885.4 88.0 1151.0 295.8 902.8 300.0C1151.0 304.2 885.4 512.0 720.0 512.0C603.0 512.0 508.0 417.0 508.0 300.0C508.0 183.0 603.0 88.0 720.0 88.0" data-rest="M720.0 88.0C837.0 88.0 932.0 183.0 932.0 300.0C932.0 417.0 837.0 512.0 720.0 512.0C603.0 512.0 508.0 417.0 508.0 300.0C508.0 183.0 603.0 88.0 720.0 88.0"/>
