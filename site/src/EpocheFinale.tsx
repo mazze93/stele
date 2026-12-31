@@ -8,9 +8,9 @@ import { useEffect, useState } from 'react'
  *
  * The closing section and its links are plain HTML in site/public/index.html and
  * work without this file. This component adds the layers above them and moves the
- * section through its phases; site/public/integrity-story.css owns how each looks.
+ * section through its phases; site/public/axis-page.css owns how each looks.
  */
-type Phase = 'armed' | 'clip' | 'epoche' | 'zanshin'
+type Phase = 'armed' | 'clip' | 'epoche' | 'zanshin' | 'open'
 
 /** The clip runs 2.6 s. If it cannot play, lock anyway. */
 const CLIP_LIMIT_MS = 4000
@@ -41,10 +41,11 @@ export function EpocheFinale({ section }: { section: HTMLElement }) {
     return () => clearTimeout(timer)
   }, [phase])
 
-  // Keyboard focus on a link must never land on something invisible.
+  // Keyboard focus on a link must never land on something invisible, so 'open'
+  // shows the closing links at once, even partway through the fade.
   useEffect(() => {
     const settle = (event: FocusEvent) => {
-      if (event.target instanceof HTMLAnchorElement) setPhase('zanshin')
+      if (event.target instanceof HTMLAnchorElement) setPhase('open')
     }
     section.addEventListener('focusin', settle)
     return () => section.removeEventListener('focusin', settle)

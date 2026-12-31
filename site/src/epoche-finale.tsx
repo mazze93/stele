@@ -1,4 +1,4 @@
-// Entry for /epoche-finale.js. integrity-story.js imports it only when a visitor
+// Entry for /epoche-finale.js. axis-page.js imports it only when a visitor
 // nears the end of the page, so React costs nothing on first load.
 import { createRoot } from 'react-dom/client'
 import { EpocheFinale } from './EpocheFinale'

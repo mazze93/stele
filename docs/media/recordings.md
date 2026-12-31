@@ -81,7 +81,7 @@ first-time-viewer test.
 
 `integrity-cycle.mp4` records the landing page as it was before the axis redesign.
 The hashes in `integrity-cycle.json` name that version of `integrity-story.css` and
-`integrity-story.js`, which stays in git history. The recording is still published
+`integrity-story.js`, which stays in git history; the page now uses `axis-page.*`. The recording is still published
 because the README links to it.
 
 `gate-lock.mp4` is a cut of `unicode-gate.mp4`: 2.6 seconds from 0.917 s, cropped to

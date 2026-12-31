@@ -34,7 +34,6 @@
 .story-scene button::after{content:"";position:absolute;inset:0;}
 .story-scene button:focus-visible{outline:none;}
 .story-scene button:focus-visible::after{outline:2px solid var(--bone);outline-offset:-2px;}
-html:not(.interactive) .story-scene button{pointer-events:none;}
 .story-scene blockquote{margin:0;font:400 1.0625rem/1.5 var(--mono);color:var(--amber);overflow-wrap:anywhere;}
 .story-scene blockquote mark{background:none;color:inherit;}
 .story-scene[data-scene="ZANSHIN"] blockquote{color:var(--bone);}
@@ -50,7 +49,7 @@ html:not(.interactive) .story-scene button{pointer-events:none;}
 .chosen .log-index{color:var(--amber);}
 
 /* ---- The last screen ----
-   EpocheFinale (site/src) sets data-phase: armed, clip, epoche, zanshin. With no
+   EpocheFinale (site/src) sets data-phase: armed, clip, epoche, zanshin, open. With no
    phase this is an ordinary closing section, which is what visitors get without
    JavaScript or with Reduce Motion on. */
 .finale{position:relative;overflow:clip;display:grid;min-height:100vh;min-height:100svh;background:var(--ink);transition:background-color 3.6s ease-in-out;}
@@ -87,6 +86,11 @@ html:not(.interactive) .story-scene button{pointer-events:none;}
 /* Red arrives in under a second and leaves slowly. One change, never a flash. */
 .finale[data-phase="epoche"]{background:var(--epoche);transition-duration:.9s;}
 .finale[data-phase="epoche"] .finale-epoche{opacity:1;pointer-events:auto;transition-duration:.9s;}
+
+/* Keyboard focus reached a closing link: show it at once, with no fade to wait for. */
+.finale[data-phase="open"],
+.finale[data-phase="open"] .finale-return,
+.finale[data-phase="open"] .finale-epoche{transition:none;}
 
 @media (max-width:600px){
   .stage{height:380px;}

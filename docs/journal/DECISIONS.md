@@ -962,5 +962,9 @@ so it is fetched only near the end of the page.
 per state. `site/check-story.mjs` maps each badge to one exact set of capabilities,
 and now also checks the TOBIRA message quoted on the last screen.
 
+**New file names for the page's script and styles.** `integrity-story.*` was cached for
+an hour, and the old script breaks on the new markup. `axis-page.*` cannot collide
+with a cached copy, and is now revalidated on every visit.
+
 **No version number on the page.** The old header said v1.2 while the package said
 1.4.0 and the latest GitHub release was 1.3.0. The link goes to the latest release.

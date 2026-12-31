@@ -7,7 +7,14 @@
   const story = document.querySelector('[data-integrity-story]');
   if (!story) return;
   const scenes = [...story.querySelectorAll('[data-scene]')];
-  const choices = [...story.querySelectorAll('[data-choice]')];
+  // Headings become buttons here, so without this file there are no dead controls.
+  const choices = [...story.querySelectorAll('[data-choice]')].map((heading) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = heading.textContent;
+    heading.replaceChildren(button);
+    return button;
+  });
   const word = story.querySelector('[data-state-word]');
   const name = story.querySelector('[data-state-name]');
   const glow = story.querySelector('[data-glow]');
@@ -65,7 +72,6 @@
   }
 
   choices.forEach((choice, i) => choice.addEventListener('click', () => show(i)));
-  document.documentElement.classList.add('interactive');
   show(3); // The first impression is deliberate suspension.
 })();
 
