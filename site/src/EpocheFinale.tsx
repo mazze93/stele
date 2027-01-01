@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 
 /**
  * The last screen of the landing page. The recorded attack plays; at the frame
- * where the application locked, the whole screen turns red under EPOCHÉ. As in
+ * where the application locked, the whole screen turns maroon under EPOCHÉ. As in
  * the application, only a deliberate reset leads on: a slow fade to ZANSHIN and
  * the download.
  *

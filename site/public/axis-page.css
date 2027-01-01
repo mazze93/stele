@@ -1,6 +1,6 @@
 /* The two moving parts of the landing page: the four states and the last screen.
    Colour rule: bone is the operator's directive, amber is whatever pulls on it,
-   red appears once, for EPOCHÉ. Tokens are declared in index.html. */
+   maroon appears once, for EPOCHÉ. Tokens are declared in index.html. */
 
 /* ---- The four states ---- */
 .stage{position:relative;height:600px;overflow:clip;}
@@ -72,21 +72,21 @@
 
 .finale-epoche{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(16px,3vh,28px);text-align:center;
   padding:136px 24px 56px;opacity:0;transition:opacity 1.2s ease-in;}
-.finale-epoche svg{height:clamp(48px,8vh,72px);width:auto;fill:var(--bone);}
-.finale-word{font:400 clamp(3.5rem,min(11vw,18vh),9rem)/.95 var(--serif);letter-spacing:.08em;margin-right:-.08em;}
+.finale-epoche svg{height:clamp(48px,8vh,72px);width:auto;fill:var(--epoche-rose);}
+.finale-word{color:var(--epoche-rose);font:400 clamp(3.5rem,min(11vw,18vh),9rem)/.95 var(--serif);letter-spacing:.08em;margin-right:-.08em;}
 .finale-line{font-size:var(--lead);line-height:1.5;max-width:560px;text-wrap:balance;}
 .finale-epoche .record{width:100%;max-width:620px;text-align:left;gap:10px;}
-.finale-epoche .record dt{color:var(--bone);}
-.finale-epoche .record::before,.finale-epoche .record::after{background:linear-gradient(to right,transparent,var(--bone) 15%,var(--bone) 55%,transparent);}
-.finale-reset{min-height:56px;padding:0 28px;background:none;border:1px solid var(--bone);color:var(--bone);font:400 1.0625rem/1.4 var(--mono);cursor:pointer;}
+.finale-epoche .record dt{color:var(--epoche-rose-lit);}
+.finale-epoche .record::before,.finale-epoche .record::after{background:linear-gradient(to right,transparent,var(--epoche-rose) 15%,var(--epoche-rose) 55%,transparent);}
+.finale-reset{min-height:56px;padding:0 28px;background:none;border:1px solid var(--epoche-rose);color:var(--bone);font:400 1.0625rem/1.4 var(--mono);cursor:pointer;}
 .finale-reset:hover{background:var(--bone);color:var(--epoche);}
 
 /* The closing links wait while the sequence runs, and return slowly after the reset. */
 .finale[data-phase="armed"] .finale-return,
 .finale[data-phase="clip"] .finale-return{opacity:0;pointer-events:none;transition:none;}
 .finale[data-phase="epoche"] .finale-return{opacity:0;pointer-events:none;transition:none;}
-/* After the reset: the words go, the red drains, then the download arrives. */
-/* Red arrives in under a second and leaves slowly. One change, never a flash. */
+/* After the reset: the words go, the maroon drains, then the download arrives. */
+/* Maroon arrives in under a second and leaves slowly. One change, never a flash. */
 .finale[data-phase="epoche"]{background:var(--epoche);transition-duration:.9s;}
 .finale[data-phase="epoche"] .finale-epoche{opacity:1;pointer-events:auto;transition-duration:.9s;}
 
