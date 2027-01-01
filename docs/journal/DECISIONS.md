@@ -968,3 +968,10 @@ with a cached copy, and is now revalidated on every visit.
 
 **No version number on the page.** The old header said v1.2 while the package said
 1.4.0 and the latest GitHub release was 1.3.0. The link goes to the latest release.
+
+## 2026-12-31 · EPOCHÉ is the maroon of the recorded lockout
+
+The last screen shipped in a bright red (`#93201a`), which read as an alarm. EPOCHÉ is
+the correct output, not an error. It now uses the two colours sampled from
+`unicode-gate.mp4`: ground `#362025` and rose `#c65f87`. Small labels use a lighter tint
+of the rose so they pass 4.5:1; sentences stay in bone.
