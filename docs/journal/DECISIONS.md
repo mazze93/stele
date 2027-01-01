@@ -940,3 +940,31 @@ It returns only wording and an optional local note bound to the log, root,
 target, epoch and digest. Files and the native bridge use the same draft
 format. The recipient must check the live decision. The panel has no ledger
 client, authority controls or compiler write path. Reset clears the panel.
+
+## 2026-12-31 · The landing page ends in a suspension the visitor resets
+
+The page is rebuilt around the banner: the axis holds, the field bends. Bone is the
+operator's directive, amber is what pulls on it, red appears once, for EPOCHÉ.
+
+**The last screen waits for a reset.** A timed fade back to ZANSHIN was considered
+and dropped. The page says there is no "continue anyway", and the application's own
+lockout says only a deliberate reset restores ZANSHIN; a screen that released itself
+would contradict both.
+
+**The download never depends on it.** The closing links are plain HTML, there is a
+download in the header, and keyboard focus on a closing link ends the sequence. No
+JavaScript, Reduce Motion, or a component that fails to load all leave the plain page.
+
+**React, but not on first load.** The component is about 78 kB gzipped with react-dom,
+so it is fetched only near the end of the page.
+
+**The gate contract is unchanged in strength.** Four capability rows became one badge
+per state. `site/check-story.mjs` maps each badge to one exact set of capabilities,
+and now also checks the TOBIRA message quoted on the last screen.
+
+**New file names for the page's script and styles.** `integrity-story.*` was cached for
+an hour, and the old script breaks on the new markup. `axis-page.*` cannot collide
+with a cached copy, and is now revalidated on every visit.
+
+**No version number on the page.** The old header said v1.2 while the package said
+1.4.0 and the latest GitHub release was 1.3.0. The link goes to the latest release.

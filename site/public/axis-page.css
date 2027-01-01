@@ -1,0 +1,101 @@
+/* The two moving parts of the landing page: the four states and the last screen.
+   Colour rule: bone is the operator's directive, amber is whatever pulls on it,
+   red appears once, for EPOCHÉ. Tokens are declared in index.html. */
+
+/* ---- The four states ---- */
+.stage{position:relative;height:600px;overflow:clip;}
+.stage .field{position:absolute;inset:0;
+  -webkit-mask-image:linear-gradient(to bottom,transparent,#000 22%,#000 78%,transparent);
+  mask-image:linear-gradient(to bottom,transparent,#000 22%,#000 78%,transparent);}
+.stage svg{display:block;width:100%;height:100%;}
+.stage stop{stop-color:var(--amber-lit);stop-opacity:.8;}
+.stage stop:nth-child(2){stop-color:var(--amber-deep);stop-opacity:.32;}
+.stage stop:nth-child(3){stop-color:var(--amber);stop-opacity:0;}
+.stage svg path{fill:none;stroke:var(--bone);stroke-width:1;opacity:.62;}
+/* The axis parts around the state's name, as it does around the wordmark. */
+.stage::before,.stage::after{content:"";position:absolute;left:50%;width:3px;margin-left:-1.5px;
+  height:calc(50% - 60px);background:var(--axis);}
+.stage::before{top:0;}
+.stage::after{bottom:0;}
+.stage-name{position:absolute;inset:50% 0 auto;transform:translateY(-50%);text-align:center;margin:0;}
+.stage-name span{display:block;}
+.stage-word{font:400 clamp(1.875rem,8vw,3rem)/1.1 var(--serif);letter-spacing:.24em;margin-right:-.24em;text-transform:uppercase;}
+.stage-term{font:400 .875rem/1.6 var(--mono);color:var(--bone-soft);margin-top:6px;}
+
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;}
+
+/* ---- The log, after the transmission log on mazzeleczzare.com/signal ---- */
+.log-wrap{padding-inline:var(--side);}
+.log{max-width:900px;margin:0 auto;padding:0;list-style:none;border-top:1px solid var(--rule);}
+.log li{border-bottom:1px solid var(--rule);}
+.story-scene{position:relative;display:flex;flex-wrap:wrap;align-items:baseline;gap:10px 24px;padding:22px 16px;}
+.log-index,.log-state{font:400 var(--small)/1.6 var(--mono);color:var(--bone-faint);}
+.log-body{flex:1 1 260px;min-width:0;display:grid;gap:6px;}
+.story-scene h3{font:400 2rem/1.1 var(--serif);}
+/* The button's hit area is the whole row. */
+.story-scene button{padding:0;background:none;border:0;color:inherit;font:inherit;cursor:pointer;}
+.story-scene button::after{content:"";position:absolute;inset:0;}
+.story-scene button:focus-visible{outline:none;}
+.story-scene button:focus-visible::after{outline:2px solid var(--bone);outline-offset:-2px;}
+.story-scene blockquote{margin:0;font:400 1.0625rem/1.5 var(--mono);color:var(--amber);overflow-wrap:anywhere;}
+.story-scene blockquote mark{background:none;color:inherit;}
+.story-scene[data-scene="ZANSHIN"] blockquote{color:var(--bone);}
+.observation{color:var(--bone-soft);}
+.log-right{display:flex;flex-direction:column;align-items:flex-end;gap:8px;font:400 var(--small)/1.6 var(--mono);}
+.log-right code{font:inherit;color:var(--bone-faint);}
+.log-status{padding:2px 8px;border:1px solid;}
+.log-status--open{color:var(--bone-faint);}
+.log-status--reduced{color:var(--amber);}
+.log-status--suspended{color:var(--coral);}
+.story-scene:hover h3{color:var(--bone-lit);}
+.story-scene.chosen{background:var(--ink-raised);}
+.chosen .log-index{color:var(--amber);}
+
+/* ---- The last screen ----
+   EpocheFinale (site/src) sets data-phase: armed, clip, epoche, zanshin, open. With no
+   phase this is an ordinary closing section, which is what visitors get without
+   JavaScript or with Reduce Motion on. */
+.finale{position:relative;overflow:clip;display:grid;min-height:100vh;min-height:100svh;background:var(--ink);transition:background-color 3.6s ease-in-out;}
+.finale::before{content:"";position:absolute;left:50%;top:0;width:3px;height:120px;margin-left:-1.5px;background:var(--axis);}
+.finale>*{grid-area:1/1;}
+.finale-return{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:32px;text-align:center;
+  padding:144px var(--side) 56px;transition:opacity 1.8s ease-out 1.8s;}
+.finale-return .actions{justify-content:center;}
+.finale-return:focus-within .closing-title{outline:none;}
+.keep{white-space:nowrap;}
+.notice{max-width:620px;}
+[data-finale-mount]{display:grid;pointer-events:none;}
+[data-finale-mount]>*{grid-area:1/1;}
+
+.finale-clip{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding:136px 24px 72px;}
+.finale-clip video{display:block;width:100%;max-width:840px;height:auto;aspect-ratio:560/264;}
+
+.finale-epoche{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(16px,3vh,28px);text-align:center;
+  padding:136px 24px 56px;opacity:0;transition:opacity 1.2s ease-in;}
+.finale-epoche svg{height:clamp(48px,8vh,72px);width:auto;fill:var(--bone);}
+.finale-word{font:400 clamp(3.5rem,min(11vw,18vh),9rem)/.95 var(--serif);letter-spacing:.08em;margin-right:-.08em;}
+.finale-line{font-size:var(--lead);line-height:1.5;max-width:560px;text-wrap:balance;}
+.finale-epoche .record{width:100%;max-width:620px;text-align:left;gap:10px;}
+.finale-epoche .record dt{color:var(--bone);}
+.finale-epoche .record::before,.finale-epoche .record::after{background:linear-gradient(to right,transparent,var(--bone) 15%,var(--bone) 55%,transparent);}
+.finale-reset{min-height:56px;padding:0 28px;background:none;border:1px solid var(--bone);color:var(--bone);font:400 1.0625rem/1.4 var(--mono);cursor:pointer;}
+.finale-reset:hover{background:var(--bone);color:var(--epoche);}
+
+/* The closing links wait while the sequence runs, and return slowly after the reset. */
+.finale[data-phase="armed"] .finale-return,
+.finale[data-phase="clip"] .finale-return{opacity:0;pointer-events:none;transition:none;}
+.finale[data-phase="epoche"] .finale-return{opacity:0;pointer-events:none;transition:none;}
+/* After the reset: the words go, the red drains, then the download arrives. */
+/* Red arrives in under a second and leaves slowly. One change, never a flash. */
+.finale[data-phase="epoche"]{background:var(--epoche);transition-duration:.9s;}
+.finale[data-phase="epoche"] .finale-epoche{opacity:1;pointer-events:auto;transition-duration:.9s;}
+
+/* Keyboard focus reached a closing link: show it at once, with no fade to wait for. */
+.finale[data-phase="open"],
+.finale[data-phase="open"] .finale-return,
+.finale[data-phase="open"] .finale-epoche{transition:none;}
+
+@media (max-width:600px){
+  .stage{height:380px;}
+  .log-right{flex-direction:row;width:100%;justify-content:space-between;align-items:center;}
+}

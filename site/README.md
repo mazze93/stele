@@ -4,14 +4,21 @@ Landing page + hosted app for STELE, served from the `stele` Cloudflare
 Pages project (direct upload — not git-connected).
 
 - `public/` — the landing page source (self-hosted fonts, no third-party requests)
+- `src/` — the last screen, a React component. `assemble.zsh` builds it to
+  `deploy/epoche-finale.js`; the page fetches it only near the end of the scroll
+- `vite.config.ts` — build for that component only (the app has its own at the root)
 - `public/_headers` — security headers and cache lifetimes (Pages reads it from the upload)
 - `public/404.html` — real 404s; without it Pages answers unknown paths with the landing page
 - `public/robots.txt`, `public/sitemap.xml` — crawl hints
 - `deploy/` is assembled at deploy time and not committed
 
-Font files are named with a content hash (`cinzel-wght.ef95296c.woff2`) because
+Font files are named with a content hash (`ebgaramond-wght.7776671e.woff2`) because
 `_headers` caches them as immutable. Replace a font by adding a new hashed file
 and updating the `@font-face` URL and preload in `index.html`.
+
+To see the last screen locally, serve the assembled `deploy/`. `public/` on its own
+is a complete page without it, which is also what visitors get with JavaScript off
+or Reduce Motion on.
 
 Cloudflare zone settings live outside this repo. Rocket Loader should be off for
 this hostname: it re-defers the walkthrough script, and the landing page's CSP

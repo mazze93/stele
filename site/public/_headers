@@ -33,5 +33,10 @@
 /media/*
   Cache-Control: public, max-age=604800, stale-while-revalidate=86400
 
-/integrity-story.*
-  Cache-Control: public, max-age=3600, stale-while-revalidate=86400
+# These change together with the HTML, so browsers check them on every visit.
+/axis-page.*
+  Cache-Control: public, max-age=0, must-revalidate
+
+# Built from site/src by assemble.zsh; fetched near the end of the page.
+/epoche-finale.js
+  Cache-Control: public, max-age=0, must-revalidate
